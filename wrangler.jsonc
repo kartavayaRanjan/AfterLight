@@ -1,6 +1,6 @@
 {
   "$schema": "node_modules/wrangler/config-schema.json",
-  "name": "bestview-inox",
+  "name": "bestview",
   "main": "cloudflare/_worker.js",
   "compatibility_date": "2026-12-20",
   "assets": {
