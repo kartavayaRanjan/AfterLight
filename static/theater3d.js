@@ -610,9 +610,61 @@
       this.beamCount = 0;
 
       this.initInstancedChairMesh();
+      this.initInstancedFigurineMesh();
 
       gl.enable(gl.DEPTH_TEST);
       gl.clearColor(0.03, 0.035, 0.06, 1.0);
+    }
+
+    initInstancedFigurineMesh() {
+      const mesh = window.CINEMA_FIGURINE_MESH;
+      if (!mesh) {
+        this.figVao = null;
+        return;
+      }
+      const gl = this.gl;
+      this.figVao = gl.createVertexArray();
+      gl.bindVertexArray(this.figVao);
+
+      const posBuf = gl.createBuffer();
+      gl.bindBuffer(gl.ARRAY_BUFFER, posBuf);
+      gl.bufferData(gl.ARRAY_BUFFER, new Float32Array(mesh.pos), gl.STATIC_DRAW);
+      gl.enableVertexAttribArray(0);
+      gl.vertexAttribPointer(0, 3, gl.FLOAT, false, 0, 0);
+
+      const nrmBuf = gl.createBuffer();
+      gl.bindBuffer(gl.ARRAY_BUFFER, nrmBuf);
+      gl.bufferData(gl.ARRAY_BUFFER, new Float32Array(mesh.norm), gl.STATIC_DRAW);
+      gl.enableVertexAttribArray(1);
+      gl.vertexAttribPointer(1, 3, gl.FLOAT, false, 0, 0);
+
+      this.figInstPosBuf = gl.createBuffer();
+      gl.bindBuffer(gl.ARRAY_BUFFER, this.figInstPosBuf);
+      gl.enableVertexAttribArray(2);
+      gl.vertexAttribPointer(2, 3, gl.FLOAT, false, 0, 0);
+      gl.vertexAttribDivisor(2, 1);
+
+      this.figInstSYBuf = gl.createBuffer();
+      gl.bindBuffer(gl.ARRAY_BUFFER, this.figInstSYBuf);
+      gl.enableVertexAttribArray(3);
+      gl.vertexAttribPointer(3, 4, gl.FLOAT, false, 0, 0);
+      gl.vertexAttribDivisor(3, 1);
+
+      this.figInstColBuf = gl.createBuffer();
+      gl.bindBuffer(gl.ARRAY_BUFFER, this.figInstColBuf);
+      gl.enableVertexAttribArray(4);
+      gl.vertexAttribPointer(4, 3, gl.FLOAT, false, 0, 0);
+      gl.vertexAttribDivisor(4, 1);
+
+      this.figInstRoughBuf = gl.createBuffer();
+      gl.bindBuffer(gl.ARRAY_BUFFER, this.figInstRoughBuf);
+      gl.enableVertexAttribArray(5);
+      gl.vertexAttribPointer(5, 1, gl.FLOAT, false, 0, 0);
+      gl.vertexAttribDivisor(5, 1);
+
+      gl.bindVertexArray(null);
+      this.figVertCount = mesh.pos.length / 3;
+      this.figInstCount = 0;
     }
 
     initInstancedChairMesh() {
@@ -973,7 +1025,20 @@
       const instSY = [];
       const instCol = [];
       const instRough = [];
+      const figPos = [];
+      const figSY = [];
+      const figCol = [];
+      const figRough = [];
       const useSTL = Boolean(this.chairVao);
+      const useFig = Boolean(this.figVao);
+
+      // Subtle monochrome architectural alabaster / matte white palette matching reference!
+      const figWhiteTones = [
+        [0.86, 0.87, 0.89], // crisp gallery white
+        [0.82, 0.83, 0.86], // soft cool alabaster
+        [0.88, 0.85, 0.82], // warm ivory plaster
+        [0.78, 0.80, 0.84], // light architectural stone
+      ];
 
       for (const s of this.theater.seats) {
         const isSel = this.selectedIds.has(s.id);
@@ -1058,39 +1123,26 @@
           mb.addBox(...localToWorld(0, backY + backH * 0.69, sd * 0.52), 0.42, 0.06, 0.08, [0.68, 0.54, 1.0], -1.0, yaw);
         }
 
-        // Smooth architectural-style seated guest figurine on Sold / Occupied seats
+        // Crisp low-poly faceted architectural sitting figurine on Sold / Occupied seats!
         if (isSold) {
           const v = s.figurine_variant || 0;
-          const jc = figOutfits[v % figOutfits.length];
-          const sc = figHeads[v % figHeads.length];
-          const pc = figPants[v % figPants.length];
-          const hScale = 0.95 + (v % 3) * 0.04; // subtle natural height variation
-          const fRough = 0.95; // soft matte ceramic/fabric finish (no spooky shiny glare)
-
-          // Rounded seated pelvis / hips resting snugly inside the curved cushion
-          mb.addSphere(...localToWorld(0, 1.72, 0.05), 0.44, 0.28, 0.36, pc, fRough, 10, 6);
-          // Smooth sculpted tapered legs/thighs resting forward on the red seat pan
-          mb.addSphere(...localToWorld(-0.22, 1.72, -0.32), 0.19, 0.16, 0.44, pc, fRough, 9, 6);
-          mb.addSphere(...localToWorld( 0.22, 1.72, -0.32), 0.19, 0.16, 0.44, pc, fRough, 9, 6);
-          // Soft tucked calves dropping naturally at front of seat
-          mb.addCylinder(...localToWorld(-0.22, 1.24, -0.68), 0.13, 0.10, 0.78, pc, fRough, 8);
-          mb.addCylinder(...localToWorld( 0.22, 1.24, -0.68), 0.13, 0.10, 0.78, pc, fRough, 8);
-
-          // Smooth rounded barrel torso (no harsh flat box!)
-          mb.addSphere(...localToWorld(0, 2.38 * hScale, 0.12), 0.47, 0.66 * hScale, 0.30, jc, fRough, 12, 8);
-          // Continuous rounded shoulder yoke bridging torso & arms seamlessly
-          mb.addSphere(...localToWorld(0, 2.76 * hScale, 0.14), 0.56, 0.24, 0.26, jc, fRough, 12, 6);
-          // Relaxed upper arms draping down into the chair armrests
-          mb.addSphere(...localToWorld(-0.46, 2.40 * hScale, 0.06), 0.15, 0.36 * hScale, 0.16, jc, fRough, 8, 6);
-          mb.addSphere(...localToWorld( 0.46, 2.40 * hScale, 0.06), 0.15, 0.36 * hScale, 0.16, jc, fRough, 8, 6);
-          // Forearms resting neatly along the seat edge
-          mb.addSphere(...localToWorld(-0.42, 2.08 * hScale, -0.18), 0.13, 0.12, 0.28, jc, fRough, 8, 5);
-          mb.addSphere(...localToWorld( 0.42, 2.08 * hScale, -0.18), 0.13, 0.12, 0.28, jc, fRough, 8, 5);
-
-          // Smooth warm matte collar / neck (short, sturdy, seamless)
-          mb.addCylinder(...localToWorld(0, 3.04 * hScale, 0.11), 0.15, 0.20, 0.32, sc, fRough, 10);
-          // Clean smooth minimalist ceramic head (friendly scale-model look, zero creepy dark skull overlap!)
-          mb.addSphere(...localToWorld(0, 3.46 * hScale, 0.10), 0.33, 0.37, 0.34, sc, fRough, 14, 10);
+          const hScale = 0.94 + (v % 3) * 0.045;
+          if (useFig) {
+            const wc = figWhiteTones[v % figWhiteTones.length];
+            const slightYaw = yaw + ((v % 3) - 1) * 0.045; // tiny organic pose variation
+            figPos.push(s.x, s.y + 0.04, s.z);
+            figSY.push(1.0, hScale, 1.0, slightYaw);
+            figCol.push(wc[0], wc[1], wc[2]);
+            figRough.push(0.95);
+          } else {
+            const jc = figOutfits[v % figOutfits.length];
+            const sc = figHeads[v % figHeads.length];
+            const pc = figPants[v % figPants.length];
+            const fRough = 0.95;
+            mb.addSphere(...localToWorld(0, 1.72, 0.05), 0.44, 0.28, 0.36, pc, fRough, 10, 6);
+            mb.addSphere(...localToWorld(0, 2.38 * hScale, 0.12), 0.47, 0.66 * hScale, 0.30, jc, fRough, 12, 8);
+            mb.addSphere(...localToWorld(0, 3.46 * hScale, 0.10), 0.33, 0.37, 0.34, sc, fRough, 14, 10);
+          }
         }
       }
 
@@ -1107,6 +1159,19 @@
         gl.bindBuffer(gl.ARRAY_BUFFER, this.instRoughBuf);
         gl.bufferData(gl.ARRAY_BUFFER, new Float32Array(instRough), gl.DYNAMIC_DRAW);
         this.chairInstCount = this.theater.seats.length;
+      }
+
+      if (useFig) {
+        const gl = this.gl;
+        gl.bindBuffer(gl.ARRAY_BUFFER, this.figInstPosBuf);
+        gl.bufferData(gl.ARRAY_BUFFER, new Float32Array(figPos), gl.DYNAMIC_DRAW);
+        gl.bindBuffer(gl.ARRAY_BUFFER, this.figInstSYBuf);
+        gl.bufferData(gl.ARRAY_BUFFER, new Float32Array(figSY), gl.DYNAMIC_DRAW);
+        gl.bindBuffer(gl.ARRAY_BUFFER, this.figInstColBuf);
+        gl.bufferData(gl.ARRAY_BUFFER, new Float32Array(figCol), gl.DYNAMIC_DRAW);
+        gl.bindBuffer(gl.ARRAY_BUFFER, this.figInstRoughBuf);
+        gl.bufferData(gl.ARRAY_BUFFER, new Float32Array(figRough), gl.DYNAMIC_DRAW);
+        this.figInstCount = figPos.length / 3;
       }
     }
 
@@ -1694,6 +1759,17 @@
         gl.uniform1f(this.uChair.time, tSec);
         gl.bindVertexArray(this.chairVao);
         gl.drawElementsInstanced(gl.TRIANGLES, this.chairIdxCount, gl.UNSIGNED_SHORT, 0, this.chairInstCount);
+      }
+
+      // 1c. Instanced Faceted Low-Poly White Sitting Figurines (1 draw call for all occupied seats!)
+      if (this.figVao && this.figInstCount > 0) {
+        gl.useProgram(this.progChair);
+        gl.uniformMatrix4fv(this.uChair.vp, false, this.vpMat);
+        gl.uniform3fv(this.uChair.camPos, eye);
+        gl.uniform3fv(this.uChair.screenCol, this.screenGlowColor);
+        gl.uniform1f(this.uChair.time, tSec);
+        gl.bindVertexArray(this.figVao);
+        gl.drawArraysInstanced(gl.TRIANGLES, 0, this.figVertCount, this.figInstCount);
       }
 
       // 2. Curved Cinema Screen
