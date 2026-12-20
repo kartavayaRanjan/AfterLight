@@ -248,6 +248,44 @@
     gl_Position = uVP * vec4(wp, 1.0);
   }`;
 
+  // Instanced vertex shader for faceted low-poly figurines with short-sleeve T-shirts
+  const INST_FIG_VS = `#version 300 es
+  precision highp float;
+  layout(location=0) in vec3 aPos;
+  layout(location=1) in vec3 aNorm;
+  layout(location=2) in vec3 aInstPos;
+  layout(location=3) in vec4 aInstScaleYaw; // sx, sy, sz, yaw
+  layout(location=4) in vec3 aInstCol;      // T-shirt color per guest
+  layout(location=5) in float aInstRough;
+  layout(location=6) in float aPart;        // 0=alabaster head/arms, 1=tshirt, 2=trousers
+  uniform mat4 uVP;
+  out vec3 vPos;
+  out vec3 vNorm;
+  out vec3 vCol;
+  out float vRough;
+  void main() {
+    float cy = cos(aInstScaleYaw.w);
+    float sy = sin(aInstScaleYaw.w);
+    vec3 sp = aPos * aInstScaleYaw.xyz;
+    vec3 wp = vec3(
+      aInstPos.x + sp.x * cy + sp.z * sy,
+      aInstPos.y + sp.y,
+      aInstPos.z - sp.x * sy + sp.z * cy
+    );
+    vec3 sn = normalize(aNorm / max(aInstScaleYaw.xyz, vec3(0.01)));
+    vNorm = normalize(vec3(sn.x * cy + sn.z * sy, sn.y, -sn.x * sy + sn.z * cy));
+    vPos = wp;
+    if (aPart < 0.5) {
+      vCol = vec3(0.86, 0.82, 0.77); // clean warm alabaster head/neck/forearms
+    } else if (aPart < 1.5) {
+      vCol = aInstCol;               // varied short-sleeve T-shirt
+    } else {
+      vCol = vec3(0.24, 0.27, 0.34); // crisp muted slate denim trousers & shoes
+    }
+    vRough = aInstRough;
+    gl_Position = uVP * vec4(wp, 1.0);
+  }`;
+
   const MAIN_FS = `#version 300 es
   precision highp float;
   in vec3 vPos;
@@ -532,6 +570,7 @@
       const gl = this.gl;
       this.progMain = createProgram(gl, MAIN_VS, MAIN_FS);
       this.progChair = createProgram(gl, INST_CHAIR_VS, MAIN_FS);
+      this.progFig = createProgram(gl, INST_FIG_VS, MAIN_FS);
       this.progScreen = createProgram(gl, SCREEN_VS, SCREEN_FS);
       this.progBeam = createProgram(gl, BEAM_VS, BEAM_FS);
       this.progLine = createProgram(gl, LINE_VS, LINE_FS);
@@ -549,6 +588,12 @@
         camPos: gl.getUniformLocation(this.progChair, "uCamPos"),
         screenCol: gl.getUniformLocation(this.progChair, "uScreenColor"),
         time: gl.getUniformLocation(this.progChair, "uTime"),
+      };
+      this.uFig = {
+        vp: gl.getUniformLocation(this.progFig, "uVP"),
+        camPos: gl.getUniformLocation(this.progFig, "uCamPos"),
+        screenCol: gl.getUniformLocation(this.progFig, "uScreenColor"),
+        time: gl.getUniformLocation(this.progFig, "uTime"),
       };
       this.uScreen = {
         vp: gl.getUniformLocation(this.progScreen, "uVP"),
@@ -661,6 +706,12 @@
       gl.enableVertexAttribArray(5);
       gl.vertexAttribPointer(5, 1, gl.FLOAT, false, 0, 0);
       gl.vertexAttribDivisor(5, 1);
+
+      const partBuf = gl.createBuffer();
+      gl.bindBuffer(gl.ARRAY_BUFFER, partBuf);
+      gl.bufferData(gl.ARRAY_BUFFER, new Float32Array(mesh.part), gl.STATIC_DRAW);
+      gl.enableVertexAttribArray(6);
+      gl.vertexAttribPointer(6, 1, gl.FLOAT, false, 0, 0);
 
       gl.bindVertexArray(null);
       this.figVertCount = mesh.pos.length / 3;
@@ -1032,12 +1083,14 @@
       const useSTL = Boolean(this.chairVao);
       const useFig = Boolean(this.figVao);
 
-      // Subtle monochrome architectural alabaster / matte white palette matching reference!
-      const figWhiteTones = [
-        [0.86, 0.87, 0.89], // crisp gallery white
-        [0.82, 0.83, 0.86], // soft cool alabaster
-        [0.88, 0.85, 0.82], // warm ivory plaster
-        [0.78, 0.80, 0.84], // light architectural stone
+      // Cinema-casual T-shirt palette (pops cleanly against velvet red chairs & slate trousers!)
+      const figTshirtColors = [
+        [0.24, 0.56, 0.50], // sage teal tee
+        [0.34, 0.48, 0.72], // denim-navy tee
+        [0.86, 0.68, 0.34], // warm mustard tee
+        [0.88, 0.89, 0.90], // crisp white tee
+        [0.54, 0.44, 0.66], // dusty lavender tee
+        [0.44, 0.62, 0.48], // soft olive-mint tee
       ];
 
       for (const s of this.theater.seats) {
@@ -1128,7 +1181,7 @@
           const v = s.figurine_variant || 0;
           const hScale = 0.94 + (v % 3) * 0.045;
           if (useFig) {
-            const wc = figWhiteTones[v % figWhiteTones.length];
+            const wc = figTshirtColors[v % figTshirtColors.length];
             const slightYaw = yaw + ((v % 3) - 1) * 0.045; // tiny organic pose variation
             figPos.push(s.x, s.y + 0.04, s.z);
             figSY.push(1.0, hScale, 1.0, slightYaw);
@@ -1761,13 +1814,13 @@
         gl.drawElementsInstanced(gl.TRIANGLES, this.chairIdxCount, gl.UNSIGNED_SHORT, 0, this.chairInstCount);
       }
 
-      // 1c. Instanced Faceted Low-Poly White Sitting Figurines (1 draw call for all occupied seats!)
+      // 1c. Instanced Faceted Low-Poly Sitting Figurines with T-shirts (1 draw call!)
       if (this.figVao && this.figInstCount > 0) {
-        gl.useProgram(this.progChair);
-        gl.uniformMatrix4fv(this.uChair.vp, false, this.vpMat);
-        gl.uniform3fv(this.uChair.camPos, eye);
-        gl.uniform3fv(this.uChair.screenCol, this.screenGlowColor);
-        gl.uniform1f(this.uChair.time, tSec);
+        gl.useProgram(this.progFig);
+        gl.uniformMatrix4fv(this.uFig.vp, false, this.vpMat);
+        gl.uniform3fv(this.uFig.camPos, eye);
+        gl.uniform3fv(this.uFig.screenCol, this.screenGlowColor);
+        gl.uniform1f(this.uFig.time, tSec);
         gl.bindVertexArray(this.figVao);
         gl.drawArraysInstanced(gl.TRIANGLES, 0, this.figVertCount, this.figInstCount);
       }
