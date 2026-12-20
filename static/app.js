@@ -1,12 +1,21 @@
 (function () {
   "use strict";
 
+  const FEE_PER_TICKET = 30;
+  const MAX_SEATS = 8;
+  const CHECK_SVG = `<svg width="13" height="13" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.8" stroke-linecap="round" stroke-linejoin="round"><path d="m5 12 4 4L19 6"/></svg>`;
+  const SUN_SVG = `<svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round"><circle cx="12" cy="12" r="4"/><path d="M12 2v2m0 16v2M2 12h2m16 0h2M5 5l1.5 1.5m11 11L19 19m0-14-1.5 1.5m-11 11L5 19"/></svg>`;
+  const MOON_SVG = `<svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round"><path d="M20.5 15.2A8.8 8.8 0 0 1 8.8 3.5 8.8 8.8 0 1 0 20.5 15.2Z"/></svg>`;
+
   const state = {
     theater: null,
     selectedIds: new Set(["M13"]),
     focusedSeatId: "M13",
     activeZone: "prime",
-    viewMode: "2d", // Default: clean 2D booking page; 3D opens only when clicked
+    activeTime: "11:40 AM",
+    viewMode: "2d", // Default: clean Figma afterlight. 2D booking page; 3D opens only when clicked
+    theme: "light",
+    modalStage: null, // null | "review" | "done"
     screenModes: ["hybrid", "seatview", "movie"],
     screenModeIdx: 0,
     toastTimer: null,
@@ -20,14 +29,31 @@
     toggleViewBtn: document.getElementById("toggleViewBtn"),
     toggleViewLabel: document.getElementById("toggleViewLabel"),
     open3dSideBtn: document.getElementById("open3dSideBtn"),
+    summary3dBtn: document.getElementById("summary3dBtn"),
     floating3dBtn: document.getElementById("floating3dBtn"),
     backTo2dBtn: document.getElementById("backTo2dBtn"),
     expand3dBtn: document.getElementById("expand3dBtn"),
+    themeToggleBtn: document.getElementById("themeToggleBtn"),
+    themeIcon: document.getElementById("themeIcon"),
+    themeLabel: document.getElementById("themeLabel"),
     resetSeatsBtn: document.getElementById("resetSeatsBtn"),
     clearSelectionBtn: document.getElementById("clearSelectionBtn"),
     bookNowBtn: document.getElementById("bookNowBtn"),
     selectedSummary: document.getElementById("selectedSummary"),
+    summaryTimeText: document.getElementById("summaryTimeText"),
+    ticketCount: document.getElementById("ticketCount"),
+    subtotalPrice: document.getElementById("subtotalPrice"),
+    feePrice: document.getElementById("feePrice"),
     totalPrice: document.getElementById("totalPrice"),
+    bookingNotice: document.getElementById("bookingNotice"),
+    stepSeats: document.getElementById("stepSeats"),
+    stepReview: document.getElementById("stepReview"),
+    reviewDialog: document.getElementById("reviewDialog"),
+    dialogTitle: document.getElementById("dialogTitle"),
+    dialogSubtitle: document.getElementById("dialogSubtitle"),
+    dialogBox: document.getElementById("dialogBox"),
+    dialogConfirmBtn: document.getElementById("dialogConfirmBtn"),
+    dialogCloseBtn: document.getElementById("dialogCloseBtn"),
     hudToast: document.getElementById("hudToast"),
     zoomSlider: document.getElementById("zoomSlider"),
     zoomFeetLabel: document.getElementById("zoomFeetLabel"),
@@ -51,14 +77,31 @@
 
   let viewer = null;
 
+  function money(n) {
+    return `₹${n.toLocaleString("en-IN")}`;
+  }
+
+  function showNotice(msg, highlight = false) {
+    const span = els.bookingNotice.querySelector("span");
+    if (span) span.innerHTML = msg;
+    els.bookingNotice.classList.toggle("highlight", highlight);
+  }
+
   function showToast(msg, isInfo = false) {
     els.hudToast.textContent = msg;
     els.hudToast.classList.remove("hidden", "info");
     if (isInfo) els.hudToast.classList.add("info");
     clearTimeout(state.toastTimer);
-    state.toastTimer = setTimeout(() => {
-      els.hudToast.classList.add("hidden");
-    }, 2600);
+    state.toastTimer = setTimeout(() => els.hudToast.classList.add("hidden"), 2600);
+  }
+
+  function setTheme(theme) {
+    state.theme = theme;
+    document.body.setAttribute("data-theme", theme);
+    const isDark = theme === "dark";
+    els.themeToggleBtn.setAttribute("aria-pressed", String(isDark));
+    els.themeIcon.innerHTML = isDark ? SUN_SVG : MOON_SVG;
+    els.themeLabel.textContent = isDark ? "Light mode" : "Dark mode";
   }
 
   function setViewMode(mode) {
@@ -66,6 +109,8 @@
     els.workspace.classList.remove("mode-split", "mode-2d", "mode-3d");
     els.workspace.classList.add(`mode-${mode}`);
     document.body.classList.toggle("pure-2d", mode === "2d");
+    document.body.classList.toggle("mode-3d-open", mode === "3d");
+    document.body.classList.toggle("mode-split-open", mode === "split");
     els.toggleViewLabel.textContent = mode === "2d" ? "3D View" : "← Seat Map";
     els.expand3dBtn.textContent = mode === "3d" ? "Split" : "Full 3D";
     if (viewer) {
@@ -105,7 +150,7 @@
     state.theater = await res.json();
     renderShowtimes();
     renderSeatChart();
-    updateBookingDock();
+    updateBookingSummary();
     updateTelemetry(state.focusedSeatId);
     if (viewer) {
       viewer.setTheaterData(state.theater);
@@ -115,17 +160,34 @@
 
   function renderShowtimes() {
     els.showtimesList.innerHTML = "";
-    state.theater.showtimes.forEach((st, idx) => {
+    state.theater.showtimes.forEach((st) => {
       const btn = document.createElement("button");
-      btn.className = "showtime-pill" + (st.selected ? " active" : "") + (idx >= 1 && idx <= 3 ? " fast-filling" : "");
+      btn.type = "button";
+      btn.className = "showtime-pill" + (st.time === state.activeTime ? " active" : "");
       btn.innerHTML = `<span>${st.time}</span>${st.format !== "2D" ? `<small>${st.format}</small>` : ""}`;
       btn.addEventListener("click", () => {
+        state.activeTime = st.time;
         document.querySelectorAll(".showtime-pill").forEach(p => p.classList.remove("active"));
         btn.classList.add("active");
-        showToast(`Switched preview to ${st.time} (${st.format})`, true);
+        els.summaryTimeText.textContent = `Sun, 20 Dec · ${st.time}`;
+        showNotice(`Previewing showtime <strong>${st.time}</strong> (${st.format}).`, false);
       });
       els.showtimesList.appendChild(btn);
     });
+  }
+
+  function syncSeatButtonContent(btn, seat) {
+    if (seat.status === "sold") {
+      btn.classList.add("sold");
+      btn.innerHTML = "×";
+      btn.title = `${seat.id} · Taken (figurine in 3D)`;
+      return;
+    }
+    const isSel = state.selectedIds.has(seat.id);
+    btn.classList.toggle("selected", isSel);
+    btn.classList.toggle("focused", state.focusedSeatId === seat.id);
+    btn.innerHTML = isSel ? CHECK_SVG : String(seat.number);
+    btn.title = `${seat.id} · ${seat.section_label} ${money(seat.price)} · Score ${seat.score}/100`;
   }
 
   function makeSeatButton(seat) {
@@ -133,18 +195,11 @@
     btn.type = "button";
     btn.className = "seat-btn";
     btn.dataset.id = seat.id;
-    if (seat.status === "sold") {
-      btn.classList.add("sold");
-      btn.textContent = "×";
-      btn.title = `${seat.id} · Occupied (figurine in 3D)`;
-    } else {
-      btn.textContent = seat.number;
+    if (seat.status !== "sold") {
       if (seat.status === "bestseller") btn.classList.add("bestseller");
-      if (state.selectedIds.has(seat.id)) btn.classList.add("selected");
-      if (state.focusedSeatId === seat.id) btn.classList.add("focused");
       if (seat.number === 13 && seat.row !== "A") btn.classList.add("center-seat");
-      btn.title = `${seat.id} · ${seat.section_label} ₹${seat.price} · Score ${seat.score}/100`;
     }
+    syncSeatButtonContent(btn, seat);
     btn.addEventListener("click", () => handleSeatClick(seat));
     return btn;
   }
@@ -162,7 +217,7 @@
     const addBanner = (text, zone) => {
       const div = document.createElement("div");
       div.className = "section-banner";
-      div.innerHTML = `<span>${text}</span><button class="sec-3d-btn" data-zone="${zone}">3D Top</button>`;
+      div.innerHTML = `<span>${text}</span><button type="button" class="sec-3d-btn" data-zone="${zone}">3D Top</button>`;
       div.querySelector("button").addEventListener("click", () => jumpToZone(zone));
       els.seatChart.appendChild(div);
     };
@@ -174,19 +229,31 @@
         <span></span>
         <div class="split-tag">PRIME ₹420</div>
         <span></span>
-        <div class="split-tag">PICTURE PERFECT : ₹480</div>
+        <div class="split-tag">PICTURE PERFECT · ₹480</div>
         <span></span>
         <div class="split-tag">PRIME ₹420</div>
       `;
       els.seatChart.appendChild(div);
     };
 
-    for (const r of t.rows) {
-      if (r.label === "A") addBanner("RECLINER ROWS : ₹700", "recliner");
-      else if (r.label === "B") addBanner("PRIME PLUS ROWS : ₹480", "prime_plus");
-      else if (r.label === "F") addSplitBanner();
-      else if (r.label === "I") addBanner("PRIME ROWS : ₹420", "prime");
-      else if (r.label === "O") addBanner("CLASSIC ROWS : ₹350", "classic");
+    // Order rows from front (P closest to top Screen SVG) -> wait! Keep exact INOX CC2 order:
+    // Screen sits at top in afterlight., so let's render P..A closest-to-screen?
+    // Wait: user screenshot explicitly has row P closest to screen and A at the back!
+    // Putting P right beneath the top Screen SVG matches REAL auditorium geometry (front row next to screen!).
+    const rowsScreenFirst = [...t.rows].reverse();
+    let lastLabel = "";
+    for (const r of rowsScreenFirst) {
+      if (r.label === "P" && lastLabel !== "classic") {
+        addBanner("Classic · ₹350", "classic"); lastLabel = "classic";
+      } else if (r.label === "N" && lastLabel !== "prime") {
+        addBanner("Prime · ₹420", "prime"); lastLabel = "prime";
+      } else if (r.label === "H" && lastLabel !== "split") {
+        addSplitBanner(); lastLabel = "split";
+      } else if (r.label === "E" && lastLabel !== "prime_plus") {
+        addBanner("Prime Plus · ₹480", "prime_plus"); lastLabel = "prime_plus";
+      } else if (r.label === "A" && lastLabel !== "recliner") {
+        addBanner("Recliner · ₹700", "recliner"); lastLabel = "recliner";
+      }
 
       const seats = byRow.get(r.label) || [];
       const rowEl = document.createElement("div");
@@ -229,41 +296,44 @@
   }
 
   function refreshSeatClasses() {
+    const byId = new Map(state.theater.seats.map(s => [s.id, s]));
     document.querySelectorAll(".seat-btn").forEach(btn => {
-      const id = btn.dataset.id;
-      btn.classList.toggle("selected", state.selectedIds.has(id));
-      btn.classList.toggle("focused", state.focusedSeatId === id);
+      const seat = byId.get(btn.dataset.id);
+      if (seat) syncSeatButtonContent(btn, seat);
     });
   }
 
   function handleSeatClick(seat) {
     if (seat.status === "sold") {
       showToast(`Seat ${seat.id} is occupied — choose an empty seat`, false);
+      showNotice(`Seat <strong>${seat.id}</strong> is already taken.`, true);
       return;
     }
 
-    // Toggle selection cleanly while updating focused seat
-    if (state.selectedIds.has(seat.id) && state.focusedSeatId === seat.id) {
+    if (state.selectedIds.has(seat.id)) {
       state.selectedIds.delete(seat.id);
+      if (state.focusedSeatId === seat.id) {
+        state.focusedSeatId = state.selectedIds.size
+          ? [...state.selectedIds][state.selectedIds.size - 1]
+          : seat.id;
+      }
+      showNotice(`Removed seat <strong>${seat.id}</strong>.`, false);
+    } else if (state.selectedIds.size >= MAX_SEATS) {
+      showToast(`Maximum ${MAX_SEATS} seats per showing`, false);
+      showNotice(`You can select up to ${MAX_SEATS} seats per showing.`, true);
+      return;
     } else {
       state.selectedIds.add(seat.id);
       state.focusedSeatId = seat.id;
-    }
-
-    if (state.selectedIds.size === 0) {
-      state.focusedSeatId = seat.id;
-    } else if (!state.selectedIds.has(state.focusedSeatId)) {
-      state.focusedSeatId = [...state.selectedIds][state.selectedIds.size - 1];
+      showNotice(`Selected <strong>${seat.id}</strong> (${seat.section_label} · ${money(seat.price)}).`, false);
     }
 
     refreshSeatClasses();
-    updateBookingDock();
-    updateTelemetry(seat.id);
+    updateBookingSummary();
+    updateTelemetry(state.focusedSeatId);
 
     if (viewer) {
-      viewer.updateSeatsState(state.selectedIds, seat.id, null);
-      // Only pan the 3D camera if the 3D view is actually open;
-      // clicking seats on the 2D page keeps 3D hidden until the user clicks 3D View.
+      viewer.updateSeatsState(state.selectedIds, state.focusedSeatId, null);
       if (state.viewMode !== "2d") {
         viewer.panToSeat(seat.id, 4.0);
         setCamChipActive("seat_eye");
@@ -289,30 +359,70 @@
     if (viewer) viewer.setZoneTopView(zone);
   }
 
-  function updateBookingDock() {
-    const seats = state.theater.seats.filter(s => state.selectedIds.has(s.id));
+  function updateBookingSummary() {
+    const seats = state.theater.seats
+      .filter(s => state.selectedIds.has(s.id))
+      .sort((a, b) => a.id.localeCompare(b.id, undefined, { numeric: true }));
+
+    const subtotal = seats.reduce((sum, s) => sum + s.price, 0);
+    const fee = seats.length * FEE_PER_TICKET;
+    const total = subtotal + fee;
+
+    els.ticketCount.textContent = String(seats.length);
+    els.subtotalPrice.textContent = money(subtotal);
+    els.feePrice.textContent = money(fee);
+    els.totalPrice.textContent = money(total);
+    els.bookNowBtn.disabled = seats.length === 0;
+    els.clearSelectionBtn.style.visibility = seats.length > 0 ? "visible" : "hidden";
+
     if (seats.length === 0) {
-      els.selectedSummary.textContent = "No seats selected — click any available seat";
-      els.totalPrice.textContent = "₹0";
-      els.bookNowBtn.disabled = true;
-      return;
+      els.selectedSummary.innerHTML = `<p class="al-empty-note">No seats selected yet.</p>`;
+    } else {
+      els.selectedSummary.innerHTML = seats
+        .map(s => `<span class="al-seat-pill">${s.id}</span>`)
+        .join("");
     }
-    const total = seats.reduce((sum, s) => sum + s.price, 0);
-    els.selectedSummary.textContent = seats.map(s => `${s.id} (${s.section_label} ₹${s.price})`).join(" · ");
-    els.totalPrice.textContent = `₹${total}`;
-    els.bookNowBtn.disabled = false;
+  }
+
+  function openReviewModal(stage) {
+    state.modalStage = stage;
+    if (stage === "review") {
+      els.stepSeats.removeAttribute("aria-current");
+      els.stepReview.setAttribute("aria-current", "step");
+      const seats = state.theater.seats.filter(s => state.selectedIds.has(s.id));
+      const subtotal = seats.reduce((sum, s) => sum + s.price, 0);
+      const total = subtotal + seats.length * FEE_PER_TICKET;
+      const ticketLabel = `${seats.length} ${seats.length === 1 ? "ticket" : "tickets"}`;
+      els.dialogTitle.textContent = "Review your tickets";
+      els.dialogSubtitle.textContent = "Check your showing and seats. Confirming places figurines on these seats in 3D.";
+      els.dialogBox.innerHTML = `
+        <strong>Dune: Part Three</strong><br>
+        Sun, 20 Dec · ${state.activeTime}<br>
+        ${ticketLabel} · ${seats.map(s => s.id).join(", ")}
+        <div class="al-dialog-total">Total: ${money(total)}</div>
+      `;
+      els.dialogConfirmBtn.textContent = "Confirm demo booking";
+      if (!els.reviewDialog.open) els.reviewDialog.showModal();
+    } else if (stage === "done") {
+      els.dialogTitle.textContent = "Demo booking complete";
+      els.dialogSubtitle.textContent = "No payment was taken. Your booked seats now show seated figurines in 3D View.";
+      els.dialogConfirmBtn.textContent = "Back to seat map";
+    } else {
+      els.stepReview.removeAttribute("aria-current");
+      els.stepSeats.setAttribute("aria-current", "step");
+      if (els.reviewDialog.open) els.reviewDialog.close();
+    }
   }
 
   async function updateTelemetry(seatId) {
     const seat = state.theater.seats.find(s => s.id === seatId);
     if (!seat) return;
     els.telSeatId.textContent = seat.id;
-    els.telSection.textContent = `${seat.section_label} · ₹${seat.price}`;
+    els.telSection.textContent = `${seat.section_label} · ${money(seat.price)}`;
     els.telSweetSpot.textContent = seat.sweet_spot;
     els.telScore.textContent = Math.round(seat.score);
     els.telDist.textContent = `${seat.distance_ft.toFixed(1)} ft`;
-    const offStr = Math.abs(seat.offset_deg) < 0.2 ? "0.0° Ctr" : `${seat.offset_deg > 0 ? "+" : ""}${seat.offset_deg.toFixed(1)}°`;
-    els.telOffset.textContent = offStr;
+    els.telOffset.textContent = Math.abs(seat.offset_deg) < 0.2 ? "0.0° Ctr" : `${seat.offset_deg > 0 ? "+" : ""}${seat.offset_deg.toFixed(1)}°`;
     els.telFov.textContent = `${Math.round(seat.hfov_deg)}°`;
     els.telClear.textContent = seat.sightline_clear ? "Clear ✓" : "Partial";
     els.telClear.className = seat.sightline_clear ? "good" : "warn";
@@ -337,11 +447,15 @@
         </div>
       `).join("");
     } catch (_) {
-      // Keep base summary visible
+      // Base metrics remain visible
     }
   }
 
   function wireControls() {
+    els.themeToggleBtn.addEventListener("click", () => {
+      setTheme(state.theme === "light" ? "dark" : "light");
+    });
+
     els.toggleViewBtn.addEventListener("click", () => {
       if (state.viewMode === "2d") {
         setViewMode("3d");
@@ -358,9 +472,17 @@
       setViewMode("3d");
       jumpToZone(state.activeZone);
     });
-    els.backTo2dBtn.addEventListener("click", () => {
-      setViewMode("2d");
+    els.summary3dBtn.addEventListener("click", () => {
+      setViewMode("3d");
+      if (viewer && state.focusedSeatId) {
+        viewer.panToSeat(state.focusedSeatId, 4.0);
+        setCamChipActive("seat_eye");
+        els.camModeLabel.textContent = `Seat ${state.focusedSeatId} · 4 ft Back (Zoom 2–6 ft)`;
+      } else {
+        jumpToZone(state.activeZone);
+      }
     });
+    els.backTo2dBtn.addEventListener("click", () => setViewMode("2d"));
     els.expand3dBtn.addEventListener("click", () => {
       setViewMode(state.viewMode === "3d" ? "split" : "3d");
     });
@@ -386,17 +508,15 @@
       });
     });
 
-    // Zoom pills (2 ft, 4 ft, 6 ft) + slider
     document.querySelectorAll(".zoom-pill").forEach(btn => {
       btn.addEventListener("click", () => {
         const z = parseFloat(btn.dataset.zoom);
         if (viewer.cam.mode !== "seat_pan") {
           viewer.panToSeat(state.focusedSeatId, z);
-          els.camModeLabel.textContent = `Seat ${state.focusedSeatId} · ${z} ft View`;
         } else {
           viewer.setZoomDistance(z);
-          els.camModeLabel.textContent = `Seat ${state.focusedSeatId} · ${z} ft View`;
         }
+        els.camModeLabel.textContent = `Seat ${state.focusedSeatId} · ${z} ft View`;
         updateZoomHUD(z);
       });
     });
@@ -406,7 +526,6 @@
       els.zoomFeetLabel.textContent = `${z.toFixed(1)} ft`;
     });
 
-    // FX toggles
     els.toggleRayBeam.addEventListener("click", () => {
       viewer.showBeam = !viewer.showBeam;
       els.toggleRayBeam.classList.toggle("active", viewer.showBeam);
@@ -429,20 +548,36 @@
     });
 
     els.toggleAtmosDrawer.addEventListener("click", () => {
-      const open = els.atmosDrawer.classList.toggle("hidden");
-      els.toggleAtmosDrawer.textContent = open ? "Dolby Atmos Delays ▾" : "Dolby Atmos Delays ▴";
+      const hidden = els.atmosDrawer.classList.toggle("hidden");
+      els.toggleAtmosDrawer.textContent = hidden ? "Dolby Atmos Delays ▾" : "Dolby Atmos Delays ▴";
     });
 
     els.clearSelectionBtn.addEventListener("click", () => {
       state.selectedIds.clear();
       refreshSeatClasses();
-      updateBookingDock();
+      updateBookingSummary();
       viewer.updateSeatsState(state.selectedIds, state.focusedSeatId, null);
     });
 
-    els.bookNowBtn.addEventListener("click", async () => {
+    els.bookNowBtn.addEventListener("click", () => {
+      if (state.selectedIds.size > 0) openReviewModal("review");
+    });
+
+    els.dialogCloseBtn.addEventListener("click", () => openReviewModal(null));
+    els.reviewDialog.addEventListener("cancel", (e) => {
+      e.preventDefault();
+      openReviewModal(null);
+    });
+    els.dialogConfirmBtn.addEventListener("click", async () => {
+      if (state.modalStage === "done") {
+        openReviewModal(null);
+        return;
+      }
       const ids = [...state.selectedIds];
-      if (!ids.length) return;
+      if (!ids.length) {
+        openReviewModal(null);
+        return;
+      }
       const res = await fetch("/api/book", {
         method: "POST",
         headers: { "Content-Type": "application/json" },
@@ -450,9 +585,10 @@
       });
       if (res.ok) {
         const data = await res.json();
-        showToast(`Booked ${data.booked.join(", ")}! Figurines placed in 3D.`, true);
         state.selectedIds.clear();
         await fetchTheater();
+        openReviewModal("done");
+        showNotice(`Booked <strong>${data.booked.join(", ")}</strong> — figurines placed in 3D View!`, true);
       }
     });
 
@@ -461,7 +597,7 @@
       state.selectedIds = new Set(["M13"]);
       state.focusedSeatId = "M13";
       await fetchTheater();
-      showToast("Restored original INOX CC2 seating chart", true);
+      showNotice("Restored original INOX CC2 seating chart.", false);
     });
   }
 
@@ -472,9 +608,9 @@
       onZoomChange: (dist) => updateZoomHUD(dist),
     });
     wireControls();
+    setTheme("light");
     setViewMode("2d");
     await fetchTheater();
-    // Pre-position camera overhead Prime Row (ready instantly when user clicks 3D View)
     viewer.setZoneTopView("prime");
   }
 
