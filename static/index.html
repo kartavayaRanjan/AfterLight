@@ -1,0 +1,218 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>INOX City Centre II · 3D Seat Visualizer</title>
+  <link rel="stylesheet" href="/styles.css" />
+</head>
+<body class="pure-2d">
+  <!-- Top Cinema Booking Header -->
+  <header class="topbar">
+    <div class="topbar-left">
+      <button id="toggleViewBtn" class="btn-3d-toggle" title="Open interactive 3D theater view">
+        <span class="pulse-dot"></span>
+        <span class="btn-3d-icon">◈</span>
+        <span id="toggleViewLabel">3D View</span>
+      </button>
+      <div class="brand-badge">INOX</div>
+      <div class="movie-meta">
+        <h1 id="movieTitle">Dune: Part Three</h1>
+        <p id="cinemaSubtitle">20 Dec, 11:40 AM at INOX City Centre II, Rajarhat, Kolkata · Audi 02 (Dolby Atmos)</p>
+      </div>
+    </div>
+
+    <div class="topbar-actions">
+      <button id="resetSeatsBtn" class="btn-ghost" title="Reset occupancy back to original INOX screenshot">Reset</button>
+    </div>
+  </header>
+
+  <!-- Showtimes Bar (matches screenshot) -->
+  <section class="showtimes-bar">
+    <div class="date-chip">
+      <span class="date-day">Sun</span>
+      <span class="date-num">20 Dec</span>
+    </div>
+    <div id="showtimesList" class="showtimes-list"></div>
+    <div class="layout-legend">
+      <span><i class="swatch avail"></i> Available</span>
+      <span><i class="swatch best"></i> Bestseller</span>
+      <span><i class="swatch selected"></i> Selected</span>
+      <span><i class="swatch sold"></i> Occupied (Figurine in 3D)</span>
+    </div>
+  </section>
+
+  <!-- Main Workspace: Clean 2D Seat Chart by default; 3D opens only when clicked -->
+  <main id="workspace" class="workspace mode-2d">
+    <!-- Left / Primary 2D Booking Panel -->
+    <section class="pane-2d" id="pane2d">
+      <div class="pane-2d-header">
+        <button id="open3dSideBtn" class="btn-side-3d" title="Open 3D auditorium view">
+          <span>◈</span>
+          <small>3D View</small>
+        </button>
+        <div class="header-zones-wrap">
+          <span class="eyebrow">EXACT ROOM LAYOUT · SEAT 13 DEAD CENTER</span>
+          <div class="zone-quick-bar">
+            <button class="zone-pill" data-zone="recliner">Recliner Top</button>
+            <button class="zone-pill" data-zone="prime_plus">Prime Plus Top</button>
+            <button class="zone-pill" data-zone="picture_perfect">Picture Perfect</button>
+            <button class="zone-pill active" data-zone="prime">Prime Top</button>
+            <button class="zone-pill" data-zone="classic">Classic Top</button>
+            <button class="zone-pill" data-zone="left_side">Left Side Mid</button>
+            <button class="zone-pill" data-zone="right_side">Right Side Mid</button>
+          </div>
+        </div>
+      </div>
+
+      <div class="seat-chart-scroll">
+        <div id="seatChart" class="seat-chart"></div>
+        <!-- Curved Purple Screen at bottom (matches screenshot) -->
+        <div class="screen-2d-wrap">
+          <div class="screen-2d-curve"></div>
+          <p class="screen-2d-caption">All eyes this way please! · Seat 13 aligned dead-center</p>
+        </div>
+      </div>
+
+      <div class="chart-footer">
+        <div class="tip-inline">
+          Select seats here, then click the <strong>3D View icon on the left</strong> to inspect the exact view from your seat (6 ft up, 4 ft back). Try <strong>M13</strong>!
+        </div>
+        <div class="snapshot-note">Screenshot snapshot: <em>Avengers: Doomsday</em> seat map</div>
+      </div>
+    </section>
+
+    <!-- Right / Expandable 3D WebGL2 Cinema Panel -->
+    <section class="pane-3d" id="pane3d">
+      <canvas id="glCanvas"></canvas>
+
+      <!-- Floating Top-Left HUD: Current Camera Mode & Zone -->
+      <div class="hud-top-left">
+        <div class="hud-badge">
+          <span class="hud-dot"></span>
+          <span id="camModeLabel">Prime Row · Top 360°</span>
+        </div>
+        <div class="hud-controls-row">
+          <button class="cam-chip active" data-cam="zone_top">Row Top 360°</button>
+          <button class="cam-chip" data-cam="side_left">Left Side</button>
+          <button class="cam-chip" data-cam="side_right">Right Side</button>
+          <button class="cam-chip" data-cam="full_hall">Full Hall</button>
+          <button class="cam-chip" data-cam="seat_eye">Seat View</button>
+        </div>
+      </div>
+
+      <!-- Floating Top-Right HUD: Visual FX Toggles + Layout Mode -->
+      <div class="hud-top-right">
+        <button id="toggleRayBeam" class="fx-btn active" title="Toggle volumetric projector beam & dust motes">Beam</button>
+        <button id="toggleSoundWaves" class="fx-btn active" title="Toggle Dolby Atmos speakers & sound waves">Sound</button>
+        <button id="toggleSightline" class="fx-btn active" title="Toggle screen corner sightline rays">Rays</button>
+        <button id="cycleScreenMode" class="fx-btn active" title="Switch theater screen content">Screen: Hybrid</button>
+        <button id="backTo2dBtn" class="fx-btn active" title="Close 3D view and return to seat map">← Seat Map</button>
+        <button id="expand3dBtn" class="fx-btn" title="Toggle Split 2D + 3D view">Split</button>
+      </div>
+
+      <!-- Subtle Toast Notification (e.g. clicking occupied figurine seat) -->
+      <div id="hudToast" class="hud-toast hidden"></div>
+
+      <!-- Floating Seat Telemetry & Sound Balance Card (Bottom-Left) -->
+      <aside id="seatTelemetry" class="seat-telemetry">
+        <div class="telemetry-header">
+          <div>
+            <div class="telemetry-seat-line">
+              <span id="telSeatId" class="tel-seat-id">M13</span>
+              <span id="telSection" class="tel-section">PRIME · ₹420</span>
+            </div>
+            <div id="telSweetSpot" class="tel-sweet-spot">Director's Sweet Spot</div>
+          </div>
+          <div class="tel-score-ring">
+            <span id="telScore">96</span>
+            <small>/100</small>
+          </div>
+        </div>
+
+        <div class="telemetry-grid">
+          <div class="tel-metric">
+            <span class="tel-label">Distance</span>
+            <strong id="telDist">27.2 ft</strong>
+          </div>
+          <div class="tel-metric">
+            <span class="tel-label">Center Offset</span>
+            <strong id="telOffset">0.0°</strong>
+          </div>
+          <div class="tel-metric">
+            <span class="tel-label">Screen FOV</span>
+            <strong id="telFov">76°</strong>
+          </div>
+          <div class="tel-metric">
+            <span class="tel-label">Sightline</span>
+            <strong id="telClear" class="good">Clear ✓</strong>
+          </div>
+        </div>
+
+        <!-- Stereo L/R Acoustic Balance Bar -->
+        <div class="balance-wrap">
+          <div class="balance-labels">
+            <span>L</span>
+            <span id="telBalanceText">Balanced Sound (0%)</span>
+            <span>R</span>
+          </div>
+          <div class="balance-track">
+            <div class="balance-center-tick"></div>
+            <div id="balanceMarker" class="balance-marker"></div>
+          </div>
+        </div>
+
+        <div class="telemetry-actions">
+          <button id="toggleAtmosDrawer" class="btn-mini">Dolby Atmos Delays ▾</button>
+          <span class="tel-hint">Click empty seat in 3D or drag to orbit 360°</span>
+        </div>
+
+        <div id="atmosDrawer" class="atmos-drawer hidden"></div>
+      </aside>
+
+      <!-- Floating Bottom-Right Camera Zoom Control (2 ft .. 6 ft .. Overview) -->
+      <div class="zoom-hud">
+        <div class="zoom-label-row">
+          <span>Seat Zoom</span>
+          <strong id="zoomFeetLabel">4.0 ft</strong>
+        </div>
+        <div class="zoom-quick-row">
+          <button class="zoom-pill" data-zoom="2">2 ft</button>
+          <button class="zoom-pill active" data-zoom="4">4 ft</button>
+          <button class="zoom-pill" data-zoom="6">6 ft</button>
+        </div>
+        <input id="zoomSlider" type="range" min="1.5" max="42" step="0.25" value="4" />
+        <div class="zoom-micro">Scroll wheel · Drag to orbit 360°</div>
+      </div>
+
+      <!-- Subtle Drag Hint -->
+      <div class="orbit-hint">Left-drag: 360° Orbit · Right-drag: Pan · Scroll: Zoom (2 ft – 6 ft+)</div>
+    </section>
+  </main>
+
+  <!-- Floating Booking Dock -->
+  <footer class="booking-dock">
+    <div class="dock-left">
+      <div class="dock-label">SELECTED SEATS</div>
+      <div id="selectedSummary" class="dock-seats">M13 (Prime · ₹420)</div>
+    </div>
+    <div class="dock-right">
+      <div class="dock-total-wrap">
+        <span class="dock-total-label">Total</span>
+        <strong id="totalPrice">₹420</strong>
+      </div>
+      <button id="clearSelectionBtn" class="btn-ghost-sm">Clear</button>
+      <button id="bookNowBtn" class="btn-book">Book Seats</button>
+    </div>
+  </footer>
+
+  <!-- Left-Edge Floating 3D View Icon (visible on the 2D booking page) -->
+  <button id="floating3dBtn" class="floating-3d-btn" title="Open 3D View">
+    <span>◈</span>
+    <span>3D VIEW</span>
+  </button>
+
+  <script src="/theater3d.js"></script>
+  <script src="/app.js"></script>
+</body>
+</html>

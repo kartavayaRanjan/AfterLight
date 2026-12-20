@@ -1,0 +1,10 @@
+[package]
+name = "inox-cc2-3d"
+version = "0.1.0"
+edition = "2021"
+description = "INOX City Centre II Auditorium 3D Seat & Acoustic Visualizer powered by Rust + WebGL2"
+
+[profile.release]
+opt-level = 3
+lto = true
+strip = true
