@@ -50,16 +50,13 @@ inox-cc2-3d/
 - Live **Hybrid / Seat View / Movie** rendering directly on the curved cinema screen
 - Visible **17-speaker Dolby Atmos** array with animated sound wavefront rays & delay readout
 
-## Cloudflare Hosting (`bestview-inox.pages.dev`)
+## Cloudflare Hosting (`afterlight.figure2437.workers.dev`)
 
-This repo includes a zero-dependency Cloudflare Pages Advanced Mode bundle (`cloudflare/pages/`) and Workers config (`wrangler.jsonc`) that mirror the Rust sightline & 17-speaker Dolby Atmos acoustics engine at the edge:
+Connected to `kartavayaRanjan/BestView` (`main`) via Cloudflare Workers Builds (`wrangler.jsonc`):
 
-- **Cloudflare Pages (Git auto-deploy — recommended):**
-  1. Connect `kartavayaRanjan/BestView` (`main` branch) in **Workers & Pages**.
-  2. Leave **Build command** empty.
-  3. Set **Build output directory** to `cloudflare/pages`.
-  4. Save & Deploy → live at `https://bestview-inox.pages.dev` (auto-redeploys on every `git push`).
-- **Cloudflare Workers CLI (`wrangler.jsonc`):** `npx wrangler deploy`
+- **Live URL:** `https://afterlight.figure2437.workers.dev`
+- **Auto-deploy:** Every push to `main` deploys automatically via `npx wrangler deploy`.
+- **Edge API + Assets:** `cloudflare/_worker.js` mirrors the Rust sightline & 17-speaker Dolby Atmos acoustics engine alongside `static/` assets.
 
 ## Ideas for v2 Improvements
 - Responsive compact HUD layout for narrow split-pane screens
