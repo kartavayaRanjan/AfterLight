@@ -4,7 +4,7 @@
   <meta charset="UTF-8" />
   <meta name="viewport" content="width=device-width, initial-scale=1.0" />
   <title>afterlight. · INOX City Centre II 3D Seat Visualizer</title>
-  <link rel="stylesheet" href="/styles.css" />
+  <link rel="stylesheet" href="/styles.css?v=3" />
 </head>
 <body class="pure-2d" data-theme="light">
   <!-- Header (adapted directly from Figma Make: afterlight.) -->
@@ -263,14 +263,14 @@
         </div>
       </div>
 
-      <!-- Floating Top-Right HUD: Visual FX Toggles + Return/Split -->
+      <!-- Floating Top-Right HUD: Visual FX Toggles + Split (← Seat Map already in header) -->
       <div class="hud-top-right">
         <button id="toggleRayBeam" class="fx-btn active" title="Toggle volumetric projector beam & dust motes">Beam</button>
         <button id="toggleSoundWaves" class="fx-btn active" title="Toggle Dolby Atmos speakers & sound waves">Sound</button>
         <button id="toggleSightline" class="fx-btn active" title="Toggle screen corner sightline rays">Rays</button>
         <button id="cycleScreenMode" class="fx-btn active" title="Switch theater screen content">Screen: Hybrid</button>
-        <button id="backTo2dBtn" class="fx-btn active" title="Close 3D view and return to seat map">← Seat Map</button>
-        <button id="expand3dBtn" class="fx-btn" title="Toggle Split 2D + 3D view">Split</button>
+        <button id="expand3dBtn" class="fx-btn fx-split" title="Toggle Split 2D + 3D view">Split</button>
+        <button id="backTo2dBtn" class="fx-btn fx-back" title="Close 3D view and return to seat map">← Map</button>
       </div>
 
       <!-- Subtle Toast Notification -->
@@ -338,9 +338,9 @@
           <strong id="zoomFeetLabel">4.0 ft</strong>
         </div>
         <div class="zoom-quick-row">
-          <button class="zoom-pill" data-zoom="2">2 ft</button>
-          <button class="zoom-pill active" data-zoom="4">4 ft</button>
-          <button class="zoom-pill" data-zoom="6">6 ft</button>
+          <button class="zoom-pill" data-zoom="2"><span>2 ft</span><small>Close</small></button>
+          <button class="zoom-pill active" data-zoom="4"><span>4 ft</span><small>Seat</small></button>
+          <button class="zoom-pill" data-zoom="6"><span>6 ft</span><small>Row</small></button>
         </div>
         <input id="zoomSlider" type="range" min="1.5" max="42" step="0.25" value="4" />
         <div class="zoom-micro">Scroll wheel · Drag to orbit 360°</div>
@@ -370,9 +370,9 @@
     <span>3D VIEW</span>
   </button>
 
-  <script src="/chair_mesh.js"></script>
-  <script src="/figurine_mesh.js"></script>
-  <script src="/theater3d.js"></script>
-  <script src="/app.js"></script>
+  <script src="/chair_mesh.js?v=3"></script>
+  <script src="/figurine_mesh.js?v=3"></script>
+  <script src="/theater3d.js?v=3"></script>
+  <script src="/app.js?v=3"></script>
 </body>
 </html>
