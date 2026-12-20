@@ -217,6 +217,37 @@
     gl_Position = uVP * vec4(aPos, 1.0);
   }`;
 
+  // Instanced vertex shader for the sculpted STL red cinema armchair (1 draw call for all 308 seats!)
+  const INST_CHAIR_VS = `#version 300 es
+  precision highp float;
+  layout(location=0) in vec3 aPos;
+  layout(location=1) in vec3 aNorm;
+  layout(location=2) in vec3 aInstPos;
+  layout(location=3) in vec4 aInstScaleYaw; // sx, sy, sz, yaw
+  layout(location=4) in vec3 aInstCol;
+  layout(location=5) in float aInstRough;
+  uniform mat4 uVP;
+  out vec3 vPos;
+  out vec3 vNorm;
+  out vec3 vCol;
+  out float vRough;
+  void main() {
+    float cy = cos(aInstScaleYaw.w);
+    float sy = sin(aInstScaleYaw.w);
+    vec3 sp = aPos * aInstScaleYaw.xyz;
+    vec3 wp = vec3(
+      aInstPos.x + sp.x * cy + sp.z * sy,
+      aInstPos.y + sp.y,
+      aInstPos.z - sp.x * sy + sp.z * cy
+    );
+    vec3 sn = normalize(aNorm / max(aInstScaleYaw.xyz, vec3(0.01)));
+    vNorm = normalize(vec3(sn.x * cy + sn.z * sy, sn.y, -sn.x * sy + sn.z * cy));
+    vPos = wp;
+    vCol = aInstCol;
+    vRough = aInstRough;
+    gl_Position = uVP * vec4(wp, 1.0);
+  }`;
+
   const MAIN_FS = `#version 300 es
   precision highp float;
   in vec3 vPos;
@@ -229,7 +260,7 @@
   out vec4 outColor;
 
   void main() {
-    vec3 N = normalize(vNorm);
+    vec3 N = normalize(gl_FrontFacing ? vNorm : -vNorm);
     vec3 V = normalize(uCamPos - vPos);
 
     // Self-emissive LED strips / glowing indicators marked by aRough < -0.5
@@ -499,6 +530,7 @@
     initGL() {
       const gl = this.gl;
       this.progMain = createProgram(gl, MAIN_VS, MAIN_FS);
+      this.progChair = createProgram(gl, INST_CHAIR_VS, MAIN_FS);
       this.progScreen = createProgram(gl, SCREEN_VS, SCREEN_FS);
       this.progBeam = createProgram(gl, BEAM_VS, BEAM_FS);
       this.progLine = createProgram(gl, LINE_VS, LINE_FS);
@@ -510,6 +542,12 @@
         camPos: gl.getUniformLocation(this.progMain, "uCamPos"),
         screenCol: gl.getUniformLocation(this.progMain, "uScreenColor"),
         time: gl.getUniformLocation(this.progMain, "uTime"),
+      };
+      this.uChair = {
+        vp: gl.getUniformLocation(this.progChair, "uVP"),
+        camPos: gl.getUniformLocation(this.progChair, "uCamPos"),
+        screenCol: gl.getUniformLocation(this.progChair, "uScreenColor"),
+        time: gl.getUniformLocation(this.progChair, "uTime"),
       };
       this.uScreen = {
         vp: gl.getUniformLocation(this.progScreen, "uVP"),
@@ -570,8 +608,66 @@
       this.beamVao = null;
       this.beamCount = 0;
 
+      this.initInstancedChairMesh();
+
       gl.enable(gl.DEPTH_TEST);
       gl.clearColor(0.03, 0.035, 0.06, 1.0);
+    }
+
+    initInstancedChairMesh() {
+      const mesh = window.CINEMA_CHAIR_MESH;
+      if (!mesh) {
+        this.chairVao = null;
+        return;
+      }
+      const gl = this.gl;
+      this.chairVao = gl.createVertexArray();
+      gl.bindVertexArray(this.chairVao);
+
+      const posBuf = gl.createBuffer();
+      gl.bindBuffer(gl.ARRAY_BUFFER, posBuf);
+      gl.bufferData(gl.ARRAY_BUFFER, new Float32Array(mesh.pos), gl.STATIC_DRAW);
+      gl.enableVertexAttribArray(0);
+      gl.vertexAttribPointer(0, 3, gl.FLOAT, false, 0, 0);
+
+      const nrmBuf = gl.createBuffer();
+      gl.bindBuffer(gl.ARRAY_BUFFER, nrmBuf);
+      gl.bufferData(gl.ARRAY_BUFFER, new Float32Array(mesh.norm), gl.STATIC_DRAW);
+      gl.enableVertexAttribArray(1);
+      gl.vertexAttribPointer(1, 3, gl.FLOAT, false, 0, 0);
+
+      // Per-instance dynamic attribute buffers
+      this.instPosBuf = gl.createBuffer();
+      gl.bindBuffer(gl.ARRAY_BUFFER, this.instPosBuf);
+      gl.enableVertexAttribArray(2);
+      gl.vertexAttribPointer(2, 3, gl.FLOAT, false, 0, 0);
+      gl.vertexAttribDivisor(2, 1);
+
+      this.instSYBuf = gl.createBuffer();
+      gl.bindBuffer(gl.ARRAY_BUFFER, this.instSYBuf);
+      gl.enableVertexAttribArray(3);
+      gl.vertexAttribPointer(3, 4, gl.FLOAT, false, 0, 0);
+      gl.vertexAttribDivisor(3, 1);
+
+      this.instColBuf = gl.createBuffer();
+      gl.bindBuffer(gl.ARRAY_BUFFER, this.instColBuf);
+      gl.enableVertexAttribArray(4);
+      gl.vertexAttribPointer(4, 3, gl.FLOAT, false, 0, 0);
+      gl.vertexAttribDivisor(4, 1);
+
+      this.instRoughBuf = gl.createBuffer();
+      gl.bindBuffer(gl.ARRAY_BUFFER, this.instRoughBuf);
+      gl.enableVertexAttribArray(5);
+      gl.vertexAttribPointer(5, 1, gl.FLOAT, false, 0, 0);
+      gl.vertexAttribDivisor(5, 1);
+
+      const idxBuf = gl.createBuffer();
+      gl.bindBuffer(gl.ELEMENT_ARRAY_BUFFER, idxBuf);
+      gl.bufferData(gl.ELEMENT_ARRAY_BUFFER, new Uint16Array(mesh.idx), gl.STATIC_DRAW);
+
+      gl.bindVertexArray(null);
+      this.chairIdxCount = mesh.idx.length;
+      this.chairInstCount = 0;
     }
 
     uploadMainMesh(builder, existing) {
@@ -871,6 +967,12 @@
         [0.06, 0.06, 0.07],
       ];
 
+      const instPos = [];
+      const instSY = [];
+      const instCol = [];
+      const instRough = [];
+      const useSTL = Boolean(this.chairVao);
+
       for (const s of this.theater.seats) {
         const isSel = this.selectedIds.has(s.id);
         const isFocus = this.focusedSeatId === s.id;
@@ -879,26 +981,28 @@
         const isBest = s.status === "bestseller";
         const isRec = s.section === "recliner";
 
-        // Seat velvet color
-        let cushionCol = [0.42, 0.12, 0.18]; // classic deep INOX velvet burgundy
-        let trimCol = [0.22, 0.08, 0.12];
-        let rough = 0.88;
+        // Rich cinema velvet red from user's red chair reference!
+        let cushionCol = [0.76, 0.11, 0.14];
+        let trimCol = [0.46, 0.06, 0.09];
+        let rough = 0.72;
 
-        if (isRec) cushionCol = [0.36, 0.18, 0.12];
-        if (s.section === "picture_perfect") cushionCol = [0.32, 0.14, 0.38];
+        if (isRec) cushionCol = [0.68, 0.12, 0.13];
+        if (s.section === "picture_perfect") cushionCol = [0.82, 0.13, 0.18];
         if (isBest && !isSel) cushionCol = [0.16, 0.44, 0.88];
         if (isSold) {
-          cushionCol = [0.20, 0.20, 0.24];
-          trimCol = [0.12, 0.12, 0.15];
+          // Slightly deeper crimson on occupied seats so figurines pop clearly
+          cushionCol = [0.40, 0.08, 0.10];
+          trimCol = [0.22, 0.05, 0.07];
+          rough = 0.85;
         }
         if (isSel) {
           cushionCol = [0.08, 0.78, 0.54];
           trimCol = [0.05, 0.45, 0.32];
-          rough = 0.55;
+          rough = 0.50;
         }
         if (isHov && !isSold) {
-          cushionCol = [0.58, 0.44, 0.98];
-          rough = 0.5;
+          cushionCol = [0.98, 0.32, 0.36];
+          rough = 0.45;
         }
 
         const sw = isRec ? 2.02 : 1.56;
@@ -911,24 +1015,35 @@
           s.z - lx * sinY + lz * cosY
         ];
 
-        // Base pedestal
-        mb.addBox(...localToWorld(0, 0.62, 0.08), sw * 0.62, 1.24, sd * 0.58, [0.07, 0.07, 0.09], 0.55, yaw);
-        // Seat pan cushion
-        mb.addBox(...localToWorld(0, 1.38, -0.10), sw * 0.84, 0.36, sd * 0.84, cushionCol, rough, yaw);
-        // Recliner footrest
-        if (isRec) {
-          mb.addBox(...localToWorld(0, 1.05, -1.12), sw * 0.72, 0.28, 0.95, cushionCol, rough, yaw, -0.35);
-        }
-        // Ergonomic angled backrest
         const backH = isRec ? 2.45 : 2.15;
         const backY = 1.48 + backH * 0.46;
-        mb.addBox(...localToWorld(0, backY, sd * 0.36), sw * 0.84, backH, 0.34, cushionCol, rough, yaw, -0.18);
-        // Headrest pillow
-        mb.addBox(...localToWorld(0, backY + backH * 0.43, sd * 0.48), sw * 0.64, 0.52, 0.32, trimCol, rough, yaw, -0.14);
-        // Dual armrests
-        const armX = sw * 0.48;
-        mb.addBox(...localToWorld(-armX, 1.92, 0.02), 0.19, 0.24, sd * 0.74, [0.10, 0.10, 0.13], 0.45, yaw);
-        mb.addBox(...localToWorld( armX, 1.92, 0.02), 0.19, 0.24, sd * 0.74, [0.10, 0.10, 0.13], 0.45, yaw);
+
+        if (useSTL) {
+          // Scale normalized mesh (width ±0.246, height 0..0.993, depth ±0.365) cleanly to seat pitch
+          const scX = isRec ? 4.35 : 3.55;
+          const scY = isRec ? 3.85 : 3.52;
+          const scZ = isRec ? 3.55 : 2.95;
+          instPos.push(s.x, s.y, s.z);
+          instSY.push(scX, scY, scZ, yaw);
+          instCol.push(cushionCol[0], cushionCol[1], cushionCol[2]);
+          instRough.push(rough);
+          // Subtle recliner footrest extension for Row A
+          if (isRec) {
+            mb.addBox(...localToWorld(0, 1.05, -1.35), 1.65, 0.24, 0.90, trimCol, rough, yaw, -0.35);
+          }
+        } else {
+          // Fallback procedural boxy chair
+          mb.addBox(...localToWorld(0, 0.62, 0.08), sw * 0.62, 1.24, sd * 0.58, [0.07, 0.07, 0.09], 0.55, yaw);
+          mb.addBox(...localToWorld(0, 1.38, -0.10), sw * 0.84, 0.36, sd * 0.84, cushionCol, rough, yaw);
+          if (isRec) {
+            mb.addBox(...localToWorld(0, 1.05, -1.12), sw * 0.72, 0.28, 0.95, cushionCol, rough, yaw, -0.35);
+          }
+          mb.addBox(...localToWorld(0, backY, sd * 0.36), sw * 0.84, backH, 0.34, cushionCol, rough, yaw, -0.18);
+          mb.addBox(...localToWorld(0, backY + backH * 0.43, sd * 0.48), sw * 0.64, 0.52, 0.32, trimCol, rough, yaw, -0.14);
+          const armX = sw * 0.48;
+          mb.addBox(...localToWorld(-armX, 1.92, 0.02), 0.19, 0.24, sd * 0.74, [0.10, 0.10, 0.13], 0.45, yaw);
+          mb.addBox(...localToWorld( armX, 1.92, 0.02), 0.19, 0.24, sd * 0.74, [0.10, 0.10, 0.13], 0.45, yaw);
+        }
 
         // Luminous floor ring under selected or focused seat (super easy to spot from 360° top view!)
         if (isSel || isFocus) {
@@ -967,6 +1082,19 @@
       }
 
       this.seatsMesh = this.uploadMainMesh(mb, this.seatsMesh);
+
+      if (useSTL) {
+        const gl = this.gl;
+        gl.bindBuffer(gl.ARRAY_BUFFER, this.instPosBuf);
+        gl.bufferData(gl.ARRAY_BUFFER, new Float32Array(instPos), gl.DYNAMIC_DRAW);
+        gl.bindBuffer(gl.ARRAY_BUFFER, this.instSYBuf);
+        gl.bufferData(gl.ARRAY_BUFFER, new Float32Array(instSY), gl.DYNAMIC_DRAW);
+        gl.bindBuffer(gl.ARRAY_BUFFER, this.instColBuf);
+        gl.bufferData(gl.ARRAY_BUFFER, new Float32Array(instCol), gl.DYNAMIC_DRAW);
+        gl.bindBuffer(gl.ARRAY_BUFFER, this.instRoughBuf);
+        gl.bufferData(gl.ARRAY_BUFFER, new Float32Array(instRough), gl.DYNAMIC_DRAW);
+        this.chairInstCount = this.theater.seats.length;
+      }
     }
 
     // ── Live Curved Cinema Screen Canvas (Dune Vista + Seat-View PiP) ─────────
@@ -1542,6 +1670,17 @@
       if (this.seatsMesh) {
         gl.bindVertexArray(this.seatsMesh.vao);
         gl.drawArrays(gl.TRIANGLES, 0, this.seatsMesh.count);
+      }
+
+      // 1b. Instanced Sculpted Red STL Cinema Armchairs (ALL 308 seats in 1 draw call!)
+      if (this.chairVao && this.chairInstCount > 0) {
+        gl.useProgram(this.progChair);
+        gl.uniformMatrix4fv(this.uChair.vp, false, this.vpMat);
+        gl.uniform3fv(this.uChair.camPos, eye);
+        gl.uniform3fv(this.uChair.screenCol, this.screenGlowColor);
+        gl.uniform1f(this.uChair.time, tSec);
+        gl.bindVertexArray(this.chairVao);
+        gl.drawElementsInstanced(gl.TRIANGLES, this.chairIdxCount, gl.UNSIGNED_SHORT, 0, this.chairInstCount);
       }
 
       // 2. Curved Cinema Screen
