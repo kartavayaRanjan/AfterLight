@@ -1,0 +1,16 @@
+{
+  "$schema": "node_modules/wrangler/config-schema.json",
+  "name": "bestview-inox",
+  "main": "cloudflare/_worker.js",
+  "compatibility_date": "2026-12-20",
+  "assets": {
+    "directory": "./static",
+    "binding": "ASSETS"
+  },
+  "observability": {
+    "enabled": true,
+    "traces": {
+      "enabled": true
+    }
+  }
+}

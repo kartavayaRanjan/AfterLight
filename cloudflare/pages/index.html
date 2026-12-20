@@ -1,0 +1,378 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>afterlight. · INOX City Centre II 3D Seat Visualizer</title>
+  <link rel="stylesheet" href="/styles.css?v=3" />
+</head>
+<body class="pure-2d" data-theme="light">
+  <!-- Header (adapted directly from Figma Make: afterlight.) -->
+  <header class="al-header">
+    <div class="al-header-inner">
+      <div class="al-header-left">
+        <button id="toggleViewBtn" class="btn-3d-nav" title="Open interactive 3D auditorium view">
+          <span class="pulse-dot"></span>
+          <span class="btn-3d-icon">◈</span>
+          <span id="toggleViewLabel">3D View</span>
+        </button>
+        <div class="al-brand">
+          <span class="al-brand-icon" aria-hidden="true">
+            <svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="M4 6h16a1 1 0 0 1 1 1v3a2 2 0 0 0 0 4v3a1 1 0 0 1-1 1H4a1 1 0 0 1-1-1v-3a2 2 0 0 0 0-4V7a1 1 0 0 1 1-1Z"/><path d="M15 6v2m0 3v2m0 3v2"/></svg>
+          </span>
+          <span class="al-brand-name">afterlight<span class="al-dot">.</span></span>
+        </div>
+      </div>
+
+      <ol class="al-steps" aria-label="Booking progress">
+        <li><span class="step-num">01</span>Showtime</li>
+        <li class="step-sep" aria-hidden="true"></li>
+        <li id="stepSeats" aria-current="step"><span class="step-num">02</span>Seats</li>
+        <li class="step-sep" aria-hidden="true"></li>
+        <li id="stepReview"><span class="step-num">03</span>Review</li>
+      </ol>
+
+      <div class="al-header-right">
+        <button id="themeToggleBtn" type="button" class="al-theme-btn" aria-pressed="false">
+          <span id="themeIcon" aria-hidden="true">
+            <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round"><path d="M20.5 15.2A8.8 8.8 0 0 1 8.8 3.5 8.8 8.8 0 1 0 20.5 15.2Z"/></svg>
+          </span>
+          <span id="themeLabel">Dark mode</span>
+        </button>
+        <button id="resetSeatsBtn" type="button" class="al-reset-btn" title="Restore original INOX CC2 screenshot occupancy">Reset</button>
+      </div>
+    </div>
+  </header>
+
+  <!-- Main Workspace: Clean Editorial 2D Booking Page (default) or Dedicated Full-Screen 3D Page -->
+  <main id="workspace" class="workspace mode-2d">
+    <!-- 2D Booking Page (Figma afterlight. layout + exact INOX CC2 308-seat chart) -->
+    <section class="pane-2d" id="pane2d">
+      <div class="al-container">
+        <div class="al-breadcrumb">
+          <span>Now showing</span>
+          <span aria-hidden="true">/</span>
+          <strong>Seat selection</strong>
+        </div>
+
+        <!-- Hero Banner (exact SVG orbital artwork from Figma Make!) -->
+        <section class="al-hero">
+          <svg viewBox="0 0 750 270" preserveAspectRatio="xMidYMid slice" class="al-hero-art" aria-hidden="true">
+            <defs>
+              <radialGradient id="aura"><stop stop-color="#458a69"/><stop offset=".58" stop-color="#244d40"/><stop offset="1" stop-color="#0e1916"/></radialGradient>
+              <linearGradient id="hero-fade"><stop stop-color="#0e1916"/><stop offset=".48" stop-color="#0e1916" stop-opacity="0"/></linearGradient>
+              <linearGradient id="orbit" x2="1" y2="1"><stop stop-color="#d4f8ac"/><stop offset=".43" stop-color="#63a990"/><stop offset=".8" stop-color="#23534c"/><stop offset="1" stop-color="#a7cb85"/></linearGradient>
+              <linearGradient id="planet" x2=".74" y2="1"><stop stop-color="#416f5c"/><stop offset=".34" stop-color="#142920"/><stop offset=".8" stop-color="#0c1a17"/><stop offset="1" stop-color="#2d6452"/></linearGradient>
+              <filter id="glow"><feGaussianBlur stdDeviation="4"/></filter>
+              <pattern id="stars" width="143" height="91" patternUnits="userSpaceOnUse"><path d="M8 18h1m45 23h1m31-30h1m48 43h1m-28 26h1m-77 1h1" stroke="#b2d6b8" stroke-opacity=".48" stroke-linecap="round"/></pattern>
+            </defs>
+            <path fill="url(#aura)" d="M0 0h750v270H0z"/>
+            <path fill="url(#stars)" d="M0 0h750v270H0z"/>
+            <g transform="translate(485 134) rotate(-27)">
+              <circle r="159" fill="none" stroke="#8db999" stroke-opacity=".2" stroke-dasharray="2 6"/>
+              <circle r="146" fill="none" stroke="#8db999" stroke-opacity=".25"/>
+              <circle r="117" fill="none" stroke="#b2f0a1" stroke-width="7" opacity=".4" filter="url(#glow)"/>
+              <circle r="115" fill="url(#planet)" stroke="url(#orbit)" stroke-width="2"/>
+              <path d="M-103 50A115 115 0 0 1 56-100" stroke="#ddffb2" fill="none" stroke-width="2.5"/>
+              <path d="M-165 34A175 39 0 1 0 155-18M-203 27A210 56 0 0 0 204 11M-218 12A221 66 0 0 0 217 12" fill="none" stroke="url(#orbit)" stroke-opacity=".65"/>
+              <path d="M-173 27A181 42 0 0 0 173 27" fill="none" stroke="#c9f3b4" stroke-opacity=".65" stroke-width="1.4"/>
+              <circle cx="157" cy="34" r="3" fill="#e4ffc8"/><circle cx="-110" cy="-32" r="3" fill="#e4ffc8"/>
+              <path d="M-51-44 0-70l51 26v65L0 69-51 21Z" fill="none" stroke="#a7cdb0" stroke-opacity=".14"/>
+              <path d="M0-61 37 12H21L0-31-21 12h-16ZM-13 14h38L11 28v-8h-24Z" fill="#9fcca7" fill-opacity=".17"/>
+            </g>
+            <path fill="url(#hero-fade)" d="M0 0h750v270H0z"/>
+          </svg>
+          <div class="al-hero-scrim"></div>
+          <div class="al-hero-content">
+            <p class="al-hero-eyebrow"><span class="al-live-dot"></span>NOW BOOKING</p>
+            <h1 id="movieTitle" class="al-hero-title">Dune: Part Three</h1>
+            <div class="al-hero-meta">
+              <span class="al-format-chip">4K · Atmos</span>
+              <span>English</span>
+              <span aria-hidden="true">·</span>
+              <span>Sci-fi / Epic</span>
+              <span aria-hidden="true">·</span>
+              <span class="al-meta-pin">
+                <svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="M19 10c0 5-7 10-7 10s-7-5-7-10a7 7 0 1 1 14 0Z"/><circle cx="12" cy="10" r="2"/></svg>
+                INOX City Centre II, Rajarhat, Kolkata
+              </span>
+            </div>
+          </div>
+        </section>
+
+        <!-- Main 2-Column Grid: Seat Selection (left) + Sticky Summary (right) -->
+        <div class="al-grid">
+          <div class="al-main-col">
+            <div class="al-section-head">
+              <div>
+                <p class="al-eyebrow accent">02 / SEAT SELECTION</p>
+                <h2 class="al-heading">Choose your seats</h2>
+              </div>
+              <span class="al-date-pill">
+                <svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round"><rect x="3" y="5" width="18" height="16" rx="3"/><path d="M7 3v4m10-4v4M3 10h18"/></svg>
+                Sun, 20 Dec
+              </span>
+            </div>
+
+            <!-- Showtime Selector Card -->
+            <section class="al-panel al-showtime-card" aria-labelledby="time-title">
+              <h3 id="time-title" class="al-card-sm-title">Showtime</h3>
+              <div id="showtimesList" class="showtimes-list" role="group" aria-label="Showtimes"></div>
+            </section>
+
+            <!-- Auditorium Seat Map Card (exact INOX CC2 308 seats + 3D Zone shortcuts) -->
+            <section class="al-panel al-seatmap-card" aria-labelledby="map-title">
+              <div class="al-map-top">
+                <div class="al-map-title-group">
+                  <button id="open3dSideBtn" type="button" class="btn-side-3d" title="Open 3D auditorium view">
+                    <span>◈</span>
+                    <small>3D View</small>
+                  </button>
+                  <div>
+                    <h3 id="map-title" class="al-map-title">Auditorium 02 · Dolby Atmos</h3>
+                    <p class="al-map-sub">308 seats · Seat 13 aligned dead-center with screen</p>
+                  </div>
+                </div>
+                <div class="layout-legend" aria-label="Seat legend">
+                  <span><i class="swatch avail"></i>Available</span>
+                  <span><i class="swatch best"></i>Bestseller</span>
+                  <span><i class="swatch selected"></i>Selected</span>
+                  <span><i class="swatch sold"></i>Taken</span>
+                </div>
+              </div>
+
+              <!-- Quick 3D Row Top 360° Jump Pills -->
+              <div class="zone-quick-bar">
+                <span class="zone-bar-label">3D Zone:</span>
+                <button class="zone-pill" data-zone="recliner">Recliner Top</button>
+                <button class="zone-pill" data-zone="prime_plus">Prime Plus Top</button>
+                <button class="zone-pill" data-zone="picture_perfect">Picture Perfect</button>
+                <button class="zone-pill active" data-zone="prime">Prime Top</button>
+                <button class="zone-pill" data-zone="classic">Classic Top</button>
+                <button class="zone-pill" data-zone="left_side">Left Side Mid</button>
+                <button class="zone-pill" data-zone="right_side">Right Side Mid</button>
+              </div>
+
+              <div class="seat-chart-scroll">
+                <div class="al-screen-wrap">
+                  <svg viewBox="0 0 520 28" class="al-screen-svg" preserveAspectRatio="none" aria-hidden="true">
+                    <defs>
+                      <linearGradient id="screen-light" x1="0" y1="0" x2="0" y2="1">
+                        <stop stop-color="currentColor" stop-opacity=".22"/>
+                        <stop offset="1" stop-color="currentColor" stop-opacity="0"/>
+                      </linearGradient>
+                    </defs>
+                    <path d="M1 10Q260-7 519 10L500 28H20Z" fill="url(#screen-light)"/>
+                    <path d="M1 10Q260-7 519 10" fill="none" stroke="currentColor" stroke-width="2.2" stroke-opacity=".75"/>
+                  </svg>
+                  <p class="al-eyebrow al-screen-lbl">Screen · All eyes this way</p>
+                </div>
+
+                <div id="seatChart" class="seat-chart"></div>
+              </div>
+            </section>
+
+            <p id="bookingNotice" role="status" class="al-notice">
+              <svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><circle cx="12" cy="12" r="9"/><path d="M12 11v5m0-8h.01"/></svg>
+              <span>You can select up to 8 seats per showing. Click the <strong>3D View</strong> icon on the left to check sightlines &amp; Dolby Atmos sound.</span>
+            </p>
+          </div>
+
+          <!-- Sticky Right Summary Card (exact Figma Make structure!) -->
+          <aside class="al-panel al-summary" aria-labelledby="summary-title">
+            <div class="al-summary-head">
+              <div class="al-summary-icon" aria-hidden="true">
+                <svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.75" stroke-linecap="round" stroke-linejoin="round"><path d="M4 6h16a1 1 0 0 1 1 1v3a2 2 0 0 0 0 4v3a1 1 0 0 1-1 1H4a1 1 0 0 1-1-1v-3a2 2 0 0 0 0-4V7a1 1 0 0 1 1-1Z"/><path d="M15 6v2m0 3v2m0 3v2"/></svg>
+              </div>
+              <div>
+                <h2 id="summary-title" class="al-summary-title">Booking summary</h2>
+                <p class="al-summary-sub">Review your selection</p>
+              </div>
+            </div>
+
+            <div class="al-summary-body">
+              <p class="al-sum-movie">Dune: Part Three</p>
+              <p class="al-sum-venue">INOX City Centre II, Kolkata · Audi 02</p>
+              <p class="al-sum-time">
+                <svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><circle cx="12" cy="12" r="9"/><path d="M12 7v5l3 2"/></svg>
+                <span id="summaryTimeText">Sun, 20 Dec · 11:40 AM</span>
+              </p>
+
+              <div class="al-sum-seats-block">
+                <div class="al-sum-seats-head">
+                  <strong>Selected seats</strong>
+                  <button id="clearSelectionBtn" type="button" class="al-link-btn">Clear</button>
+                </div>
+                <div id="selectedSummary" class="al-selected-pills" aria-live="polite"></div>
+              </div>
+
+              <dl class="al-price-list">
+                <div class="al-price-row">
+                  <dt>Tickets (<span id="ticketCount">1</span>)</dt>
+                  <dd id="subtotalPrice">₹420</dd>
+                </div>
+                <div class="al-price-row">
+                  <dt>Booking fee</dt>
+                  <dd id="feePrice">₹30</dd>
+                </div>
+                <div class="al-price-total">
+                  <dt>Total</dt>
+                  <dd id="totalPrice">₹450</dd>
+                </div>
+              </dl>
+
+              <button id="bookNowBtn" type="button" class="al-btn-primary">
+                <span>Continue to review</span>
+                <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M4 12h15m-6-6 6 6-6 6"/></svg>
+              </button>
+
+              <button id="summary3dBtn" type="button" class="al-btn-secondary">
+                <span>◈ Inspect selected view in 3D</span>
+              </button>
+
+              <p class="al-sum-footnote">Demo booking · Snapshot: Avengers: Doomsday</p>
+            </div>
+          </aside>
+        </div>
+      </div>
+
+      <footer class="al-footer">
+        <div class="al-footer-inner">
+          <strong>Afterlight Cinema · INOX City Centre II</strong>
+          <span>Good films. Better seats.</span>
+        </div>
+      </footer>
+    </section>
+
+    <!-- Full-Screen Dedicated WebGL2 3D Cinema Page (opens ONLY when clicked) -->
+    <section class="pane-3d" id="pane3d">
+      <canvas id="glCanvas"></canvas>
+
+      <!-- Floating Top-Left HUD: Current Camera Mode & Zone -->
+      <div class="hud-top-left">
+        <div class="hud-badge">
+          <span class="hud-dot"></span>
+          <span id="camModeLabel">Prime Row · Top 360°</span>
+        </div>
+        <div class="hud-controls-row">
+          <button class="cam-chip active" data-cam="zone_top">Row Top 360°</button>
+          <button class="cam-chip" data-cam="side_left">Left Side</button>
+          <button class="cam-chip" data-cam="side_right">Right Side</button>
+          <button class="cam-chip" data-cam="full_hall">Full Hall</button>
+          <button class="cam-chip" data-cam="seat_eye">Seat View</button>
+        </div>
+      </div>
+
+      <!-- Floating Top-Right HUD: Visual FX Toggles + Split (← Seat Map already in header) -->
+      <div class="hud-top-right">
+        <button id="toggleRayBeam" class="fx-btn active" title="Toggle volumetric projector beam & dust motes">Beam</button>
+        <button id="toggleSoundWaves" class="fx-btn active" title="Toggle Dolby Atmos speakers & sound waves">Sound</button>
+        <button id="toggleSightline" class="fx-btn active" title="Toggle screen corner sightline rays">Rays</button>
+        <button id="cycleScreenMode" class="fx-btn active" title="Switch theater screen content">Screen: Hybrid</button>
+        <button id="expand3dBtn" class="fx-btn fx-split" title="Toggle Split 2D + 3D view">Split</button>
+        <button id="backTo2dBtn" class="fx-btn fx-back" title="Close 3D view and return to seat map">← Map</button>
+      </div>
+
+      <!-- Subtle Toast Notification -->
+      <div id="hudToast" class="hud-toast hidden"></div>
+
+      <!-- Frosted Liquid Glass Seat Telemetry & Sound Balance Card -->
+      <aside id="seatTelemetry" class="seat-telemetry">
+        <div class="telemetry-header">
+          <div>
+            <div class="telemetry-seat-line">
+              <span id="telSeatId" class="tel-seat-id">M13</span>
+              <span id="telSection" class="tel-section">PRIME · ₹420</span>
+            </div>
+            <div id="telSweetSpot" class="tel-sweet-spot">Director's Sweet Spot</div>
+          </div>
+          <div class="tel-score-ring">
+            <span id="telScore">89</span>
+            <small>/100</small>
+          </div>
+        </div>
+
+        <div class="telemetry-grid">
+          <div class="tel-metric">
+            <span class="tel-label">Distance</span>
+            <strong id="telDist">26.8 ft</strong>
+          </div>
+          <div class="tel-metric">
+            <span class="tel-label">Center Offset</span>
+            <strong id="telOffset">0.0°</strong>
+          </div>
+          <div class="tel-metric">
+            <span class="tel-label">Screen FOV</span>
+            <strong id="telFov">90°</strong>
+          </div>
+          <div class="tel-metric">
+            <span class="tel-label">Sightline</span>
+            <strong id="telClear" class="good">Clear ✓</strong>
+          </div>
+        </div>
+
+        <div class="balance-wrap">
+          <div class="balance-labels">
+            <span>L</span>
+            <span id="telBalanceText">Balanced Sound (0%)</span>
+            <span>R</span>
+          </div>
+          <div class="balance-track">
+            <div class="balance-center-tick"></div>
+            <div id="balanceMarker" class="balance-marker"></div>
+          </div>
+        </div>
+
+        <div class="telemetry-actions">
+          <button id="toggleAtmosDrawer" class="btn-mini">Dolby Atmos Delays ▾</button>
+          <span class="tel-hint">Click empty seat in 3D or drag to orbit 360°</span>
+        </div>
+
+        <div id="atmosDrawer" class="atmos-drawer hidden"></div>
+      </aside>
+
+      <!-- Bottom-Right Zoom HUD (2 ft .. 6 ft .. Overview) -->
+      <div class="zoom-hud">
+        <div class="zoom-label-row">
+          <span>Seat Zoom</span>
+          <strong id="zoomFeetLabel">4.0 ft</strong>
+        </div>
+        <div class="zoom-quick-row">
+          <button class="zoom-pill" data-zoom="2"><span>2 ft</span><small>Close</small></button>
+          <button class="zoom-pill active" data-zoom="4"><span>4 ft</span><small>Seat</small></button>
+          <button class="zoom-pill" data-zoom="6"><span>6 ft</span><small>Row</small></button>
+        </div>
+        <input id="zoomSlider" type="range" min="1.5" max="42" step="0.25" value="4" />
+        <div class="zoom-micro">Scroll wheel · Drag to orbit 360°</div>
+      </div>
+
+      <div class="orbit-hint">Left-drag: 360° Orbit · Right-drag: Pan · Scroll: Zoom (2 ft – 6 ft+)</div>
+    </section>
+  </main>
+
+  <!-- Native Review & Booking Modal (from Figma Make) -->
+  <dialog id="reviewDialog" class="al-dialog" aria-labelledby="dialogTitle">
+    <div class="al-dialog-top">
+      <span id="dialogIcon" class="al-summary-icon">
+        <svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.75" stroke-linecap="round" stroke-linejoin="round"><path d="M4 6h16a1 1 0 0 1 1 1v3a2 2 0 0 0 0 4v3a1 1 0 0 1-1 1H4a1 1 0 0 1-1-1v-3a2 2 0 0 0 0-4V7a1 1 0 0 1 1-1Z"/><path d="M15 6v2m0 3v2m0 3v2"/></svg>
+      </span>
+      <button id="dialogCloseBtn" type="button" class="al-dialog-close" aria-label="Close review">✕</button>
+    </div>
+    <h2 id="dialogTitle" class="al-dialog-title">Review your tickets</h2>
+    <p id="dialogSubtitle" class="al-dialog-sub">Confirming marks your seats occupied with a figurine in the 3D auditorium.</p>
+    <div id="dialogBox" class="al-dialog-box"></div>
+    <button id="dialogConfirmBtn" type="button" class="al-btn-primary" style="justify-content:center;">Confirm demo booking</button>
+  </dialog>
+
+  <!-- Left-Edge Floating 3D View Icon (only visible on the 2D booking page) -->
+  <button id="floating3dBtn" class="floating-3d-btn" title="Open 3D View">
+    <span>◈</span>
+    <span>3D VIEW</span>
+  </button>
+
+  <script src="/chair_mesh.js?v=3"></script>
+  <script src="/figurine_mesh.js?v=3"></script>
+  <script src="/theater3d.js?v=3"></script>
+  <script src="/app.js?v=3"></script>
+</body>
+</html>

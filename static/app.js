@@ -144,10 +144,36 @@
     });
   }
 
+  const DEMO_STORAGE_KEY = "bestview_demo_booked_v1";
+
+  function loadDemoBooked() {
+    try {
+      const raw = localStorage.getItem(DEMO_STORAGE_KEY);
+      return raw ? new Set(JSON.parse(raw)) : new Set();
+    } catch (_) {
+      return new Set();
+    }
+  }
+
+  function saveDemoBooked(set) {
+    try {
+      localStorage.setItem(DEMO_STORAGE_KEY, JSON.stringify([...set]));
+    } catch (_) {}
+  }
+
   async function fetchTheater() {
     const res = await fetch("/api/theater");
     if (!res.ok) throw new Error("Failed to load theater data");
     state.theater = await res.json();
+    const demoBooked = loadDemoBooked();
+    if (demoBooked.size > 0) {
+      for (const s of state.theater.seats) {
+        if (demoBooked.has(s.id)) s.status = "sold";
+      }
+      if (state.selectedIds.size === 1 && state.selectedIds.has("M13") && demoBooked.has("M13")) {
+        state.selectedIds.clear();
+      }
+    }
     renderShowtimes();
     renderSeatChart();
     updateBookingSummary();
@@ -585,6 +611,9 @@
       });
       if (res.ok) {
         const data = await res.json();
+        const demoBooked = loadDemoBooked();
+        for (const id of data.booked || []) demoBooked.add(id);
+        saveDemoBooked(demoBooked);
         state.selectedIds.clear();
         await fetchTheater();
         openReviewModal("done");
@@ -594,6 +623,7 @@
 
     els.resetSeatsBtn.addEventListener("click", async () => {
       await fetch("/api/reset", { method: "POST" });
+      saveDemoBooked(new Set());
       state.selectedIds = new Set(["M13"]);
       state.focusedSeatId = "M13";
       await fetchTheater();
