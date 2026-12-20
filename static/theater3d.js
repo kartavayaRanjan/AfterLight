@@ -308,9 +308,10 @@
       screenLight += uScreenColor * spec * att * frontFactor * 0.38;
     }
 
-    // Subtle projector rear rim highlight
+    // Subtle projector rear rim highlight (suppressed on high-roughness matte surfaces so figurines never glow eerily)
     vec3 projDir = normalize(vec3(0.0, 26.8, 81.2) - vPos);
-    float rim = pow(max(1.0 - abs(dot(N, V)), 0.0), 3.0) * max(dot(N, projDir), 0.0) * 0.14;
+    float rimMask = smoothstep(0.96, 0.45, vRough);
+    float rim = pow(max(1.0 - abs(dot(N, V)), 0.0), 3.0) * max(dot(N, projDir), 0.0) * 0.14 * rimMask;
     vec3 rimCol = vec3(0.55, 0.75, 1.0) * rim;
 
     // Gentle seat edge ambient occlusion near riser base
@@ -947,24 +948,25 @@
     // ── Seats + Occupied Human Figurines ──────────────────────────────────────
     rebuildSeatsGeometry() {
       const mb = new MeshBuilder();
-      const figColors = [
-        [0.18, 0.21, 0.30], // slate jacket
-        [0.29, 0.16, 0.18], // maroon hoodie
-        [0.14, 0.24, 0.23], // deep teal coat
-        [0.26, 0.22, 0.17], // khaki/brown
-        [0.22, 0.17, 0.30], // plum sweater
-        [0.17, 0.19, 0.22], // charcoal tee
+      // Friendly, calm architectural-style matte figurines (harmonizes with velvet red chairs, zero uncanny/negative look)
+      const figOutfits = [
+        [0.46, 0.56, 0.72], // soft slate blue
+        [0.72, 0.66, 0.58], // warm oatmeal sand
+        [0.42, 0.62, 0.58], // muted sage teal
+        [0.58, 0.50, 0.68], // soft dusty lavender
+        [0.64, 0.58, 0.56], // warm heather taupe
+        [0.44, 0.52, 0.60], // calm steel grey-blue
       ];
-      const skinTones = [
-        [0.62, 0.45, 0.35],
-        [0.52, 0.36, 0.27],
-        [0.72, 0.56, 0.44],
-        [0.45, 0.31, 0.23],
+      const figHeads = [
+        [0.82, 0.76, 0.70], // warm soft ceramic ivory
+        [0.78, 0.71, 0.64], // warm bisque
+        [0.86, 0.81, 0.76], // soft pearl
+        [0.74, 0.66, 0.59], // warm sandstone
       ];
-      const hairTones = [
-        [0.09, 0.08, 0.08],
-        [0.16, 0.11, 0.08],
-        [0.06, 0.06, 0.07],
+      const figPants = [
+        [0.30, 0.34, 0.42],
+        [0.34, 0.32, 0.36],
+        [0.28, 0.35, 0.38],
       ];
 
       const instPos = [];
@@ -1056,28 +1058,39 @@
           mb.addBox(...localToWorld(0, backY + backH * 0.69, sd * 0.52), 0.42, 0.06, 0.08, [0.68, 0.54, 1.0], -1.0, yaw);
         }
 
-        // Stylized Human Figurine on Sold / Occupied seats!
+        // Smooth architectural-style seated guest figurine on Sold / Occupied seats
         if (isSold) {
           const v = s.figurine_variant || 0;
-          const jc = figColors[v % figColors.length];
-          const sc = skinTones[v % skinTones.length];
-          const hc = hairTones[v % hairTones.length];
-          const hScale = 0.94 + (v % 3) * 0.055; // natural height variation
+          const jc = figOutfits[v % figOutfits.length];
+          const sc = figHeads[v % figHeads.length];
+          const pc = figPants[v % figPants.length];
+          const hScale = 0.95 + (v % 3) * 0.04; // subtle natural height variation
+          const fRough = 0.95; // soft matte ceramic/fabric finish (no spooky shiny glare)
 
-          // Torso
-          mb.addBox(...localToWorld(0, 2.38 * hScale, 0.16), 0.96, 1.42 * hScale, 0.56, jc, 0.85, yaw, -0.10);
-          // Rounded shoulders
-          mb.addSphere(...localToWorld(-0.46, 2.94 * hScale, 0.18), 0.24, 0.22, 0.24, jc, 0.85, 8, 5);
-          mb.addSphere(...localToWorld( 0.46, 2.94 * hScale, 0.18), 0.24, 0.22, 0.24, jc, 0.85, 8, 5);
-          // Bent thighs resting on cushion
-          mb.addBox(...localToWorld(-0.26, 1.72, -0.25), 0.38, 0.34, 0.92, [0.10, 0.11, 0.15], 0.9, yaw);
-          mb.addBox(...localToWorld( 0.26, 1.72, -0.25), 0.38, 0.34, 0.92, [0.10, 0.11, 0.15], 0.9, yaw);
-          // Neck
-          mb.addCylinder(...localToWorld(0, 3.22 * hScale, 0.14), 0.14, 0.16, 0.28, sc, 0.78, 8);
-          // Head
-          mb.addSphere(...localToWorld(0, 3.68 * hScale, 0.10), 0.34, 0.39, 0.35, sc, 0.75, 10, 7);
-          // Hair cap on top/back of head
-          mb.addSphere(...localToWorld(0, 3.80 * hScale, 0.20), 0.35, 0.31, 0.34, hc, 0.88, 10, 6);
+          // Rounded seated pelvis / hips resting snugly inside the curved cushion
+          mb.addSphere(...localToWorld(0, 1.72, 0.05), 0.44, 0.28, 0.36, pc, fRough, 10, 6);
+          // Smooth sculpted tapered legs/thighs resting forward on the red seat pan
+          mb.addSphere(...localToWorld(-0.22, 1.72, -0.32), 0.19, 0.16, 0.44, pc, fRough, 9, 6);
+          mb.addSphere(...localToWorld( 0.22, 1.72, -0.32), 0.19, 0.16, 0.44, pc, fRough, 9, 6);
+          // Soft tucked calves dropping naturally at front of seat
+          mb.addCylinder(...localToWorld(-0.22, 1.24, -0.68), 0.13, 0.10, 0.78, pc, fRough, 8);
+          mb.addCylinder(...localToWorld( 0.22, 1.24, -0.68), 0.13, 0.10, 0.78, pc, fRough, 8);
+
+          // Smooth rounded barrel torso (no harsh flat box!)
+          mb.addSphere(...localToWorld(0, 2.38 * hScale, 0.12), 0.47, 0.66 * hScale, 0.30, jc, fRough, 12, 8);
+          // Continuous rounded shoulder yoke bridging torso & arms seamlessly
+          mb.addSphere(...localToWorld(0, 2.76 * hScale, 0.14), 0.56, 0.24, 0.26, jc, fRough, 12, 6);
+          // Relaxed upper arms draping down into the chair armrests
+          mb.addSphere(...localToWorld(-0.46, 2.40 * hScale, 0.06), 0.15, 0.36 * hScale, 0.16, jc, fRough, 8, 6);
+          mb.addSphere(...localToWorld( 0.46, 2.40 * hScale, 0.06), 0.15, 0.36 * hScale, 0.16, jc, fRough, 8, 6);
+          // Forearms resting neatly along the seat edge
+          mb.addSphere(...localToWorld(-0.42, 2.08 * hScale, -0.18), 0.13, 0.12, 0.28, jc, fRough, 8, 5);
+          mb.addSphere(...localToWorld( 0.42, 2.08 * hScale, -0.18), 0.13, 0.12, 0.28, jc, fRough, 8, 5);
+
+          // Smooth warm matte collar / neck (short, sturdy, seamless)
+          mb.addCylinder(...localToWorld(0, 3.04 * hScale, 0.11), 0.15, 0.20, 0.32, sc, fRough, 10);
+          // Clean smooth minimalist ceramic head (friendly scale-model look, zero creepy dark skull overlap!)
+          mb.addSphere(...localToWorld(0, 3.46 * hScale, 0.10), 0.33, 0.37, 0.34, sc, fRough, 14, 10);
         }
       }
 
