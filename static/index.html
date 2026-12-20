@@ -2,9 +2,10 @@
 <html lang="en">
 <head>
   <meta charset="UTF-8" />
-  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0, viewport-fit=cover" />
+  <meta name="theme-color" content="#0e1916" />
   <title>afterlight. · INOX City Centre II 3D Seat Visualizer</title>
-  <link rel="stylesheet" href="/styles.css?v=3" />
+  <link rel="stylesheet" href="/styles.css?v=4" />
 </head>
 <body class="pure-2d" data-theme="light">
   <!-- Header (adapted directly from Figma Make: afterlight.) -->
@@ -153,6 +154,7 @@
                 <button class="zone-pill" data-zone="right_side">Right Side Mid</button>
               </div>
 
+              <p class="mobile-swipe-hint">Swipe sideways to see all seats ↔</p>
               <div class="seat-chart-scroll">
                 <div class="al-screen-wrap">
                   <svg viewBox="0 0 520 28" class="al-screen-svg" preserveAspectRatio="none" aria-hidden="true">
@@ -277,7 +279,7 @@
       <div id="hudToast" class="hud-toast hidden"></div>
 
       <!-- Frosted Liquid Glass Seat Telemetry & Sound Balance Card -->
-      <aside id="seatTelemetry" class="seat-telemetry">
+      <aside id="seatTelemetry" class="seat-telemetry mobile-collapsed">
         <div class="telemetry-header">
           <div>
             <div class="telemetry-seat-line">
@@ -286,11 +288,16 @@
             </div>
             <div id="telSweetSpot" class="tel-sweet-spot">Director's Sweet Spot</div>
           </div>
-          <div class="tel-score-ring">
-            <span id="telScore">89</span>
-            <small>/100</small>
+          <div class="telemetry-head-right">
+            <button id="toggleTelCollapse" type="button" class="btn-tel-expand" aria-expanded="false">Details ▴</button>
+            <div class="tel-score-ring">
+              <span id="telScore">89</span>
+              <small>/100</small>
+            </div>
           </div>
         </div>
+
+        <div class="telemetry-collapsible">
 
         <div class="telemetry-grid">
           <div class="tel-metric">
@@ -329,6 +336,7 @@
         </div>
 
         <div id="atmosDrawer" class="atmos-drawer hidden"></div>
+        </div>
       </aside>
 
       <!-- Bottom-Right Zoom HUD (2 ft .. 6 ft .. Overview) -->
@@ -370,9 +378,9 @@
     <span>3D VIEW</span>
   </button>
 
-  <script src="/chair_mesh.js?v=3"></script>
-  <script src="/figurine_mesh.js?v=3"></script>
-  <script src="/theater3d.js?v=3"></script>
-  <script src="/app.js?v=3"></script>
+  <script src="/chair_mesh.js?v=4"></script>
+  <script src="/figurine_mesh.js?v=4"></script>
+  <script src="/theater3d.js?v=4"></script>
+  <script src="/app.js?v=4"></script>
 </body>
 </html>

@@ -530,6 +530,11 @@
       this.dragButton = 0;
       this.dragMoved = false;
       this.lastMouse = [0, 0];
+      this.pinchDist = 0;
+      this.lastTouchMid = [0, 0];
+      this.touchStartPos = [0, 0];
+      this.touchMoved = false;
+      this.touchCount = 0;
 
       // Offscreen 2D canvas for live curved cinema screen
       this.screenCanvas = document.createElement("canvas");
@@ -1544,6 +1549,83 @@
         const delta = Math.sign(e.deltaY) * (this.cam.dist < 8 ? 0.65 : 2.2);
         this.setZoomDistance(this.cam.dist + delta);
       }, { passive: false });
+
+      // ── Native Mobile Touch Controls: 1-finger orbit/tap, 2-finger pinch/pan ──
+      const touchDist = (t0, t1) => Math.hypot(t1.clientX - t0.clientX, t1.clientY - t0.clientY);
+      const touchMid = (t0, t1) => [(t0.clientX + t1.clientX) * 0.5, (t0.clientY + t1.clientY) * 0.5];
+
+      c.addEventListener("touchstart", e => {
+        if (e.touches.length === 1) {
+          const t = e.touches[0];
+          this.touchCount = 1;
+          this.touchMoved = false;
+          this.touchStartPos = [t.clientX, t.clientY];
+          this.lastMouse = [t.clientX, t.clientY];
+        } else if (e.touches.length >= 2) {
+          e.preventDefault();
+          this.touchCount = 2;
+          this.touchMoved = true;
+          this.pinchDist = touchDist(e.touches[0], e.touches[1]);
+          this.lastTouchMid = touchMid(e.touches[0], e.touches[1]);
+        }
+      }, { passive: false });
+
+      c.addEventListener("touchmove", e => {
+        if (e.touches.length === 1 && this.touchCount === 1) {
+          e.preventDefault();
+          const t = e.touches[0];
+          const dx = t.clientX - this.lastMouse[0];
+          const dy = t.clientY - this.lastMouse[1];
+          this.lastMouse = [t.clientX, t.clientY];
+          if (Math.hypot(t.clientX - this.touchStartPos[0], t.clientY - this.touchStartPos[1]) > 8) {
+            this.touchMoved = true;
+          }
+          // Smooth 360° touch orbit
+          this.cam.yaw -= dx * 0.0085;
+          this.cam.pitch = clamp(this.cam.pitch + dy * 0.0072, -0.18, 1.46);
+        } else if (e.touches.length >= 2) {
+          e.preventDefault();
+          const d = touchDist(e.touches[0], e.touches[1]);
+          const mid = touchMid(e.touches[0], e.touches[1]);
+          if (this.pinchDist > 10) {
+            const scale = this.pinchDist / Math.max(d, 10);
+            this.setZoomDistance(this.cam.dist * scale);
+          }
+          const dx = mid[0] - this.lastTouchMid[0];
+          const dy = mid[1] - this.lastTouchMid[1];
+          const panScale = Math.max(0.028, this.cam.curDist * 0.0024);
+          const rightX = Math.cos(this.cam.curYaw);
+          const rightZ = -Math.sin(this.cam.curYaw);
+          this.cam.target[0] = clamp(this.cam.target[0] - dx * rightX * panScale, -25, 25);
+          this.cam.target[2] = clamp(this.cam.target[2] - dx * rightZ * panScale, 12, 78);
+          this.cam.target[1] = clamp(this.cam.target[1] + dy * panScale * 0.8, 0.5, 24);
+          this.pinchDist = d;
+          this.lastTouchMid = mid;
+          this.touchMoved = true;
+        }
+      }, { passive: false });
+
+      c.addEventListener("touchend", e => {
+        if (this.touchCount === 1 && !this.touchMoved && e.changedTouches.length === 1) {
+          const t = e.changedTouches[0];
+          const hit = this.pickSeat(t.clientX, t.clientY);
+          if (hit && this.cb.onSeatClick) {
+            this.cb.onSeatClick(hit);
+          }
+        }
+        if (e.touches.length === 0) {
+          this.touchCount = 0;
+          this.pinchDist = 0;
+        } else if (e.touches.length === 1) {
+          this.touchCount = 1;
+          this.lastMouse = [e.touches[0].clientX, e.touches[0].clientY];
+        }
+      });
+
+      c.addEventListener("touchcancel", () => {
+        this.touchCount = 0;
+        this.pinchDist = 0;
+      });
     }
 
     pickSeat(clientX, clientY) {
@@ -1731,7 +1813,8 @@
 
     // ── Main Render Loop ──────────────────────────────────────────────────────
     resizeIfNeeded() {
-      const dpr = Math.min(window.devicePixelRatio || 1, 2);
+      const isNarrow = this.canvas.clientWidth < 700;
+      const dpr = Math.min(window.devicePixelRatio || 1, isNarrow ? 1.5 : 2);
       const w = Math.max(1, Math.floor(this.canvas.clientWidth * dpr));
       const h = Math.max(1, Math.floor(this.canvas.clientHeight * dpr));
       if (this.canvas.width !== w || this.canvas.height !== h) {

@@ -1042,11 +1042,38 @@ body.mode-split-open {
   color: #edf4ed;
 }
 
+.mobile-swipe-hint {
+  display: none;
+  margin-top: 12px;
+  font-size: 11.5px;
+  color: var(--muted);
+  text-align: center;
+}
+
+.telemetry-head-right {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+}
+
+.btn-tel-expand {
+  display: none;
+  padding: 5px 10px;
+  border-radius: 999px;
+  border: 1px solid rgba(171, 224, 184, 0.34);
+  background: rgba(35, 89, 66, 0.36);
+  color: #edf4ed;
+  font-size: 10px;
+  font-weight: 700;
+  cursor: pointer;
+}
+
 #glCanvas {
   width: 100%;
   height: 100%;
   display: block;
   cursor: grab;
+  touch-action: none;
 }
 #glCanvas:active { cursor: grabbing; }
 
@@ -1565,10 +1592,172 @@ body.pure-2d .floating-3d-btn { display: flex; }
   .al-summary { position: static; }
   .al-steps { display: none; }
 }
-@media (max-width: 680px) {
-  .al-container { padding: 0 16px 32px; }
-  .al-header-inner { padding: 0 14px; }
-  .al-hero { padding: 22px 20px; min-height: 170px; }
-  .seat-telemetry { width: 240px; }
-  .zoom-hud { width: 164px; }
+
+@media (max-width: 760px) {
+  body.mode-3d-open,
+  body.mode-split-open {
+    height: 100dvh;
+    overflow: hidden;
+  }
+
+  /* Compact Mobile Header */
+  .al-header-inner {
+    height: 60px;
+    padding: 0 12px;
+    gap: 8px;
+  }
+  .al-header-left { gap: 8px; min-width: 0; }
+  .al-brand-icon { width: 30px; height: 30px; border-radius: 8px; }
+  .al-brand-name { font-size: 19px; }
+  .btn-3d-nav { padding: 6px 10px; font-size: 11px; gap: 5px; }
+  .al-theme-btn { padding: 0 10px; min-height: 36px; }
+  #themeLabel { display: none; }
+  .al-reset-btn { padding: 0 11px; min-height: 36px; font-size: 11.5px; }
+
+  /* 2D Booking Page Mobile Polish */
+  .al-container { padding: 0 14px 86px; }
+  .al-breadcrumb { padding: 14px 0 12px; font-size: 12.5px; }
+  .al-hero { padding: 20px 18px; min-height: 164px; border-radius: 18px; }
+  .al-hero-art { width: 100%; opacity: 0.72; }
+  .al-hero-title { font-size: 1.95rem; }
+  .al-hero-meta { font-size: 12px; gap: 6px; margin-top: 10px; }
+  .al-grid { margin-top: 20px; gap: 16px; }
+  .al-heading { font-size: 25px; }
+
+  /* Single-row horizontal scroll for showtimes & zone chips */
+  .al-showtime-card { padding: 12px 14px; flex-direction: column; align-items: flex-start; gap: 8px; }
+  .showtimes-list {
+    width: 100%;
+    flex-wrap: nowrap;
+    overflow-x: auto;
+    -webkit-overflow-scrolling: touch;
+    padding-bottom: 2px;
+  }
+  .showtime-pill { flex-shrink: 0; min-height: 38px; padding: 0 12px; }
+
+  .al-seatmap-card { padding: 16px 12px 14px; border-radius: 18px; }
+  .al-map-title-group { width: 100%; }
+  .btn-side-3d { width: 44px; height: 42px; }
+  .layout-legend { gap: 10px; font-size: 11.5px; }
+
+  .zone-quick-bar {
+    flex-wrap: nowrap;
+    overflow-x: auto;
+    -webkit-overflow-scrolling: touch;
+    padding-bottom: 4px;
+  }
+  .zone-pill, .zone-bar-label { flex-shrink: 0; }
+  .mobile-swipe-hint { display: block; }
+
+  .seat-chart-scroll {
+    margin-top: 8px;
+    -webkit-overflow-scrolling: touch;
+    padding-bottom: 10px;
+  }
+  .seat-btn {
+    width: 26px;
+    height: 26px;
+    font-size: 9.5px;
+    touch-action: manipulation;
+  }
+  .seat-row {
+    grid-template-columns: 22px 116px 18px 390px 18px 116px;
+  }
+  .split-banner {
+    grid-template-columns: 22px 116px 18px 390px 18px 116px;
+  }
+  .al-footer-inner { padding: 16px 14px 86px; }
+
+  /* Move floating 3D View tab to thumb-friendly bottom pill on mobile */
+  .floating-3d-btn {
+    left: 50%;
+    top: auto;
+    bottom: max(14px, env(safe-area-inset-bottom));
+    transform: translateX(-50%);
+    writing-mode: horizontal-tb;
+    text-orientation: initial;
+    border-radius: 999px;
+    border-left: 1px solid rgba(171, 224, 184, 0.55);
+    padding: 12px 22px;
+    gap: 8px;
+    box-shadow: 0 10px 28px rgba(14, 25, 22, 0.42);
+  }
+  .floating-3d-btn:hover { padding-left: 22px; }
+
+  /* Dedicated Mobile 3D Stage — Zero HUD Overlap! */
+  .workspace.mode-3d,
+  .workspace.mode-split {
+    height: calc(100dvh - 60px);
+    grid-template-columns: 1fr;
+  }
+  .workspace.mode-split .pane-2d { display: none; }
+
+  .hud-top-left {
+    top: 10px;
+    left: 10px;
+    right: 10px;
+    gap: 6px;
+  }
+  .hud-badge { padding: 5px 11px; font-size: 11px; }
+  .hud-controls-row {
+    flex-wrap: nowrap;
+    overflow-x: auto;
+    -webkit-overflow-scrolling: touch;
+    padding-bottom: 2px;
+  }
+  .cam-chip { flex-shrink: 0; padding: 6px 10px; font-size: 10.5px; }
+
+  .hud-top-right {
+    top: 84px;
+    left: 10px;
+    right: 10px;
+    justify-content: flex-start;
+    flex-wrap: nowrap;
+    overflow-x: auto;
+    -webkit-overflow-scrolling: touch;
+  }
+  .fx-btn { flex-shrink: 0; padding: 5px 10px; font-size: 10.5px; }
+  .fx-split { display: none; }
+
+  .hud-toast { top: 126px; font-size: 11px; padding: 6px 13px; max-width: 92vw; text-align: center; }
+
+  /* Compact stacked bottom frosted glass bars */
+  .zoom-hud {
+    left: 10px;
+    right: 10px;
+    bottom: calc(max(10px, env(safe-area-inset-bottom)) + 78px);
+    width: auto;
+    padding: 8px 12px;
+    border-radius: 16px;
+    display: flex;
+    flex-wrap: wrap;
+    align-items: center;
+    gap: 6px 10px;
+  }
+  .zoom-label-row { margin-bottom: 0; gap: 6px; }
+  .zoom-quick-row { flex: 1; margin-bottom: 0; min-width: 145px; }
+  .zoom-pill { padding: 4px 0; }
+  .zoom-pill small { display: none; }
+  #zoomSlider { width: 100%; margin-top: 2px; }
+  .zoom-micro { display: none; }
+
+  .seat-telemetry {
+    left: 10px;
+    right: 10px;
+    bottom: max(10px, env(safe-area-inset-bottom));
+    width: auto;
+    padding: 10px 13px;
+    border-radius: 16px;
+  }
+  .seat-telemetry.mobile-collapsed .telemetry-header { margin-bottom: 0; }
+  .seat-telemetry.mobile-collapsed .telemetry-collapsible { display: none; }
+  .pane-3d:has(#seatTelemetry:not(.mobile-collapsed)) .zoom-hud {
+    opacity: 0;
+    pointer-events: none;
+  }
+  .zoom-hud { transition: opacity 0.2s ease; }
+  .btn-tel-expand { display: inline-flex; }
+  .tel-score-ring { width: 42px; height: 42px; }
+  .tel-score-ring span { font-size: 14px; }
+  .orbit-hint { display: none; }
 }

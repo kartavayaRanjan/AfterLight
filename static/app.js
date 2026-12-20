@@ -63,6 +63,8 @@
     cycleScreenMode: document.getElementById("cycleScreenMode"),
     toggleAtmosDrawer: document.getElementById("toggleAtmosDrawer"),
     atmosDrawer: document.getElementById("atmosDrawer"),
+    seatTelemetry: document.getElementById("seatTelemetry"),
+    toggleTelCollapse: document.getElementById("toggleTelCollapse"),
     telSeatId: document.getElementById("telSeatId"),
     telSection: document.getElementById("telSection"),
     telSweetSpot: document.getElementById("telSweetSpot"),
@@ -577,6 +579,14 @@
       const hidden = els.atmosDrawer.classList.toggle("hidden");
       els.toggleAtmosDrawer.textContent = hidden ? "Dolby Atmos Delays ▾" : "Dolby Atmos Delays ▴";
     });
+
+    if (els.toggleTelCollapse && els.seatTelemetry) {
+      els.toggleTelCollapse.addEventListener("click", () => {
+        const collapsed = els.seatTelemetry.classList.toggle("mobile-collapsed");
+        els.toggleTelCollapse.setAttribute("aria-expanded", String(!collapsed));
+        els.toggleTelCollapse.textContent = collapsed ? "Details ▴" : "Hide ▾";
+      });
+    }
 
     els.clearSelectionBtn.addEventListener("click", () => {
       state.selectedIds.clear();
